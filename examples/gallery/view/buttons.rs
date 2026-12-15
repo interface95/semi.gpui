@@ -2,7 +2,7 @@
 
 use super::{Gallery, demo_group};
 use gpui_kit::component::{
-    ActiveTheme as _, Disableable as _, IconName, Sizable as _, StyledExt as _, WindowExt as _,
+    ActiveTheme as _, Disableable as _, Sizable as _, StyledExt as _, WindowExt as _,
     button::{Button, ButtonVariants as _, DropdownButton},
     h_flex,
     menu::{DropdownMenu as _, PopupMenu, PopupMenuItem},
@@ -11,7 +11,7 @@ use gpui_kit::component::{
 };
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use gpui_semi::{ButtonAppearance as Appearance, ButtonKind, SemiButton as _};
+use gpui_semi::{ButtonAppearance as Appearance, ButtonKind, SemiButton as _, SemiIcon};
 
 const KINDS: [(ButtonKind, &str); 7] = [
     (ButtonKind::Primary, "Default"),
@@ -344,25 +344,25 @@ impl Gallery {
             .child(
                 Button::new("icon-new")
                     .solid(ButtonKind::Primary, cx)
-                    .icon(IconName::Plus)
+                    .icon(SemiIcon::Plus)
                     .label("新建"),
             )
             .child(
                 Button::new("icon-copy")
                     .light(ButtonKind::Primary, cx)
-                    .icon(IconName::Copy)
+                    .icon(SemiIcon::Copy)
                     .label("复制"),
             )
             .child(
                 Button::new("icon-search")
                     .light(ButtonKind::Tertiary, cx)
-                    .icon(IconName::Search)
+                    .icon(SemiIcon::Search)
                     .tooltip("搜索"),
             )
             .child(
                 Button::new("icon-settings")
                     .borderless(ButtonKind::Tertiary, cx)
-                    .icon(IconName::Settings)
+                    .icon(SemiIcon::Setting)
                     .tooltip("设置"),
             );
         let loading = wrap()

@@ -241,3 +241,144 @@ fn exact_search_wins_over_substrings_and_accepts_upstream_spacing() {
         }
     }
 }
+
+#[gpui_kit::test]
+fn semi_icons_support_code_keys_and_the_existing_lucide_catalog(cx: &mut TestAppContext) {
+    use gpui_kit::Modifiers;
+    with_page(cx, Page::Icon, 760., 520., |w, cx| {
+        w.click("icon-search", cx);
+        w.input("SemiIcon::ai_wand", cx);
+        let wand = "glyph-SemiIconAIWand";
+        assert!(w.find(wand).visible());
+        w.click(wand, cx);
+        assert_eq!(
+            cx.read_from_clipboard().and_then(|v| v.text()).as_deref(),
+            Some("SemiIcon::AIWand")
+        );
+        w.click_with_modifiers(
+            wand,
+            Modifiers {
+                shift: true,
+                ..Default::default()
+            },
+            cx,
+        );
+        assert_eq!(
+            cx.read_from_clipboard().and_then(|v| v.text()).as_deref(),
+            Some("SemiIconAIWand")
+        );
+        w.click("icon-search", cx);
+        w.press("escape", cx);
+        w.input("activity", cx);
+        assert!(w.find("glyph-SemiIconActivity").visible());
+        assert!(w.find("glyph-Activity").visible());
+        w.click("glyph-Activity", cx);
+        assert_eq!(
+            cx.read_from_clipboard().and_then(|v| v.text()).as_deref(),
+            Some("Activity")
+        );
+    });
+}
+
+#[gpui_kit::test]
+fn copied_icon_keeps_its_highlight_under_the_pointer(cx: &mut TestAppContext) {
+    use gpui_kit::component::ActiveTheme as _;
+
+    with_page(cx, Page::Icon, 1080., 820., |w, cx| {
+        let tile = "glyph-SemiIconActivity";
+        let bounds = w.find(tile).bounds().scale(w.scale_factor());
+        let has_fill = |w: &Window, fill: gpui_kit::Background| {
+            w.painted_quads()
+                .iter()
+                .any(|quad| quad.bounds == bounds && quad.background == fill)
+        };
+
+        w.hover(tile, cx);
+        assert!(has_fill(w, cx.theme().secondary_hover.into()));
+        w.click(tile, cx);
+        w.hover(tile, cx);
+        assert!(has_fill(w, cx.theme().sidebar_primary.into()));
+    });
+}
+
+#[gpui_kit::test]
+fn semi_icon_filters_reset_the_page_and_survive_theme_changes(cx: &mut TestAppContext) {
+    with_page(cx, Page::Icon, 1080., 820., |w, cx| {
+        w.click("icon-next", cx);
+        let ai = w.within("icon-tabs").find_by_label("AI");
+        w.within("icon-tabs")
+            .click(ai.path().last().unwrap().clone(), cx);
+        assert_eq!(w.find("icon-prev").disabled(), Some(true));
+        assert_eq!(w.find("icon-next").disabled(), Some(true));
+        assert!(w.find("glyph-SemiIconAIStroked").visible());
+        assert!(w.try_find("glyph-Activity").is_none());
+        w.click("toggle-mode", cx);
+        assert!(w.find("glyph-SemiIconAIWand").visible());
+        let outline = w.within("icon-tabs").find_by_label("描边");
+        w.within("icon-tabs")
+            .click(outline.path().last().unwrap().clone(), cx);
+        w.click("icon-search", cx);
+        w.input("alarm", cx);
+        assert!(w.find("glyph-SemiIconAlarmStroked").visible());
+        assert!(w.try_find("glyph-SemiIconAlarm").is_none());
+        assert!(w.try_find("glyph-AlarmClock").is_none());
+    });
+}
+
+#[gpui_kit::test]
+fn icon_catalog_can_isolate_semi_and_select_a_design_category(cx: &mut TestAppContext) {
+    let handle = open_page(cx, Page::Icon, 760., 520.);
+    let mut screen = VisualTestContext::from_window(handle.into(), cx);
+    frame(&mut screen, |w, cx| {
+        let semi = w.within("icon-tabs").find_by_label("Semi");
+        w.within("icon-tabs")
+            .click(semi.path().last().unwrap().clone(), cx);
+        assert_eq!(w.find("icon-count").label(), Some("512 个图标"));
+        w.click("icon-next", cx);
+        w.click("icon-category", cx);
+    });
+    frame(&mut screen, |w, cx| {
+        let arrow = w.within("popup-menu").find_by_label("Arrow");
+        w.within("popup-menu")
+            .click(arrow.path().last().unwrap().clone(), cx);
+    });
+    frame(&mut screen, |w, cx| {
+        assert_eq!(w.find("icon-prev").disabled(), Some(true));
+        assert_eq!(w.find("icon-count").label(), Some("38 个图标"));
+        assert!(w.find("glyph-SemiIconArrowDown").visible());
+        assert!(w.try_find("glyph-SemiIconActivity").is_none());
+        assert!(w.find("icon-category").bounds().right() < w.find("icon-prev").bounds().left());
+        w.click("Palette", cx);
+        w.click("Icon", cx);
+        assert_eq!(w.find("icon-count").label(), Some("38 个图标"));
+    });
+}
+
+#[gpui_kit::test]
+fn icon_grid_scrolls_independently_and_new_pages_start_at_the_top(cx: &mut TestAppContext) {
+    use gpui_kit::{ScrollDelta, point};
+    with_page(cx, Page::Icon, 760., 520., |w, cx| {
+        let search = w.find("icon-search").bounds();
+        let next = w.find("icon-next").bounds();
+        assert!(!w.find("glyph-SemiIconArticle").visible());
+        w.scroll(
+            "glyph-SemiIconActivity",
+            ScrollDelta::Pixels(point(px(0.), px(-2000.))),
+            cx,
+        );
+        assert!(w.find("glyph-SemiIconArticle").visible());
+        assert!(!w.find("glyph-SemiIconActivity").visible());
+        assert_eq!(w.find("icon-search").bounds(), search);
+        assert_eq!(w.find("icon-next").bounds(), next);
+        w.click("icon-next", cx);
+        assert!(w.find("glyph-SemiIconAscend").visible());
+        let lucide = w.within("icon-tabs").find_by_label("Lucide");
+        w.within("icon-tabs")
+            .click(lucide.path().last().unwrap().clone(), cx);
+        assert!(w.try_find("icon-category").is_none());
+        assert_eq!(w.find("icon-prev").disabled(), Some(true));
+        w.click("icon-search", cx);
+        w.input("list_tree", cx);
+        assert!(w.find("glyph-ListTree").visible());
+    });
+}

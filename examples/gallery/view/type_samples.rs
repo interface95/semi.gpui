@@ -12,8 +12,8 @@ use gpui_kit::component::{
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use gpui_semi::{
-    ButtonKind, Filled, PopupPlacement, SemiButton as _, SemiHyperlinkButton, SemiOverlay as _,
-    SemiSelectableText,
+    ButtonKind, Filled, PopupPlacement, SemiButton as _, SemiHyperlinkButton, SemiIcon,
+    SemiOverlay as _, SemiSelectableText,
 };
 
 const SAMPLE: &str =
@@ -164,11 +164,11 @@ impl Gallery {
                     v_flex().gap_5().child(presets).child(
                         row().children(
                             [
-                                (IconName::Box, t.primary),
-                                (IconName::Check, t.success),
-                                (IconName::Heart, t.danger),
-                                (IconName::Sun, t.warning),
-                                (IconName::Moon, t.foreground),
+                                (SemiIcon::Box, t.primary),
+                                (SemiIcon::Tick, t.success),
+                                (SemiIcon::HeartStroked, t.danger),
+                                (SemiIcon::Sun, t.warning),
+                                (SemiIcon::Moon, t.foreground),
                             ]
                             .into_iter()
                             .map(|(icon, color)| {

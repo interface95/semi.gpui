@@ -1,71 +1,45 @@
 //! 资源浏览器直接读取已注册的主题、图标和实际页面目录。
+#[path = "resources/icons.rs"]
+mod icons;
+
 use super::{Gallery, Page, demo_group, navigation::SECTIONS};
 use gpui_kit::assets::IconName;
-use gpui_kit::base::{Button as BaseButton, TestSupportExt as _};
+use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::component::{
-    ActiveTheme as _, Colorize as _, Disableable as _, Icon, Sizable as _, StyledExt as _,
+    ActiveTheme as _, Colorize as _, Icon, Sizable as _, StyledExt as _,
     button::Button,
     clipboard::Clipboard,
     h_flex,
-    input::{Input, InputEvent, InputState},
+    input::{Input, InputState},
     v_flex,
 };
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use gpui_semi::{ButtonKind, Filled, SemiButton as _, SemiHyperlinkButton, theme};
-use std::sync::LazyLock;
 
 pub(super) struct Resources {
-    query: Entity<InputState>,
-    index: usize,
-    copied: Option<SharedString>,
+    icons: Option<Entity<icons::IconBrowser>>,
     scope: &'static str,
     title: Entity<InputState>,
-    _search: Subscription,
-}
-impl Resources {
-    pub(super) fn new(window: &mut Window, cx: &mut Context<Gallery>) -> Self {
-        let query = cx.new(|cx| {
-            InputState::new(window, cx)
-                .placeholder("搜索图标名，如 ListTree")
-                .clean_on_escape()
-        });
-        let search = cx.subscribe(&query, |gallery, _, event: &InputEvent, cx| {
-            if let InputEvent::Change = event {
-                gallery.resources.index = 0;
-                gallery.resources.copied = None;
-                cx.notify();
-            }
-        });
-        Self {
-            query,
-            index: 0,
-            copied: None,
-            scope: theme::ONE_LIGHT,
-            title: cx.new(|cx| InputState::new(window, cx).default_value("Semi Design")),
-            _search: search,
-        }
-    }
 }
 
-struct Glyph {
-    icon: IconName,
-    name: SharedString,
-    search: String,
+impl Resources {
+    pub(super) fn new(window: &mut Window, cx: &mut Context<Gallery>) -> Self {
+        Self {
+            icons: None,
+            scope: theme::ONE_LIGHT,
+            title: cx.new(|cx| InputState::new(window, cx).default_value("Semi Design")),
+        }
+    }
+
+    // 首次进入时才建立图标索引和输入状态，切换页面不丢失筛选条件。
+    pub(super) fn icon_browser(&mut self, window: &mut Window, cx: &mut App) -> Div {
+        let browser = self
+            .icons
+            .get_or_insert_with(|| cx.new(|cx| icons::IconBrowser::new(window, cx)));
+        div().flex_1().min_h_0().min_w_0().child(browser.clone())
+    }
 }
-static ICONS: LazyLock<Vec<Glyph>> = LazyLock::new(|| {
-    IconName::ALL
-        .iter()
-        .map(|&icon| {
-            let name = format!("{icon:?}");
-            Glyph {
-                icon,
-                search: name.to_ascii_lowercase(),
-                name: name.into(),
-            }
-        })
-        .collect()
-});
 
 fn caption(label: impl Into<SharedString>, cx: &App) -> Div {
     div()
@@ -134,7 +108,6 @@ impl Gallery {
         let row = || h_flex().w_full().gap_3().flex_wrap();
         let mut content = v_flex().w_full().gap_2();
         match self.page {
-            Page::Icon => self.render_icons(cx),
             Page::Overview => {
                 let total: usize = SECTIONS.iter().map(|(_, _, pages)| pages.len()).sum();
                 content = content.child(
@@ -417,122 +390,5 @@ impl Gallery {
             }
             _ => unreachable!(),
         }
-    }
-
-    fn render_icons(&self, cx: &Context<Self>) -> Div {
-        const PER_PAGE: usize = 24;
-        let state = &self.resources;
-        let query = state
-            .query
-            .read(cx)
-            .value()
-            .trim()
-            .to_ascii_lowercase()
-            .replace(['-', '_', ' '], "");
-        let icons = ICONS
-            .iter()
-            .filter(|glyph| glyph.search.contains(&query))
-            .collect::<Vec<_>>();
-        let pages = icons.len().div_ceil(PER_PAGE).max(1);
-        let index = state.index.min(pages - 1);
-        let toolbar = h_flex()
-            .w_full()
-            .flex_wrap()
-            .gap_2()
-            .child(
-                div().w(px(220.)).child(Filled::new(
-                    Input::new(&state.query)
-                        .id("icon-search")
-                        .aria_label("搜索图标")
-                        .cleanable(true),
-                )),
-            )
-            .child(caption(format!("{} 个图标", icons.len()), cx))
-            .child(
-                Button::new("icon-prev")
-                    .small()
-                    .light(ButtonKind::Tertiary, cx)
-                    .icon(IconName::ChevronLeft)
-                    .accessibility_label("上一页")
-                    .disabled(index == 0)
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.resources.index = index.saturating_sub(1);
-                        cx.notify();
-                    })),
-            )
-            .child(caption(format!("{} / {pages}", index + 1), cx))
-            .child(
-                Button::new("icon-next")
-                    .small()
-                    .light(ButtonKind::Tertiary, cx)
-                    .icon(IconName::ChevronRight)
-                    .accessibility_label("下一页")
-                    .disabled(index + 1 >= pages)
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.resources.index = index + 1;
-                        cx.notify();
-                    })),
-            );
-        let message = state.copied.as_ref().map_or_else(
-            || "点击图标复制名称".to_owned(),
-            |name| format!("已复制 {name}"),
-        );
-        let t = cx.theme();
-        let grid = h_flex()
-            .w_full()
-            .gap_2()
-            .flex_wrap()
-            .when(icons.is_empty(), |panel| {
-                panel.child(caption("未找到匹配图标，请尝试其他关键字。", cx))
-            })
-            .children(
-                icons
-                    .into_iter()
-                    .skip(index * PER_PAGE)
-                    .take(PER_PAGE)
-                    .map(|glyph| {
-                        let name = glyph.name.clone();
-                        BaseButton::new(format!("glyph-{name}"))
-                            .w(px(134.))
-                            .h(px(80.))
-                            .rounded(t.radius_lg)
-                            .flex_col()
-                            .cursor_pointer()
-                            .gap_3()
-                            .accessibility_label(name.clone())
-                            .bg(t.secondary)
-                            .when(state.copied.as_ref() == Some(&name), |b| {
-                                b.text_color(t.primary)
-                            })
-                            .hover(|s| s.bg(t.secondary_hover).text_color(t.primary))
-                            .focus_visible(|s| s.border_1().border_color(t.ring))
-                            .child(Icon::new(glyph.icon).with_size(px(22.)))
-                            .child(
-                                div()
-                                    .max_w(px(120.))
-                                    .text_ellipsis()
-                                    .text_xs()
-                                    .child(name.clone()),
-                            )
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                cx.write_to_clipboard(ClipboardItem::new_string(name.to_string()));
-                                this.resources.copied = Some(name.clone());
-                                cx.notify();
-                            }))
-                    }),
-            );
-        v_flex()
-            .p_3()
-            .gap_3()
-            .w_full()
-            .child(toolbar)
-            .child(
-                caption(message.clone(), cx)
-                    .id("glyph-status")
-                    .test_support()
-                    .role(Role::Status)
-                    .aria_label(message),
-            )
-            .child(grid)
     }
 }

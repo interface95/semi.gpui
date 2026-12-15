@@ -4,7 +4,7 @@ use super::{Gallery, Page};
 use gpui_kit::{Context, Div, Window};
 
 impl Gallery {
-    pub(super) fn render_page(&self, window: &Window, cx: &mut Context<Self>) -> Div {
+    pub(super) fn render_page(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Div {
         let content = match self.page {
             Page::Button => self.render_buttons(cx),
             Page::Palette => return self.render_palette(window, cx),
@@ -61,9 +61,9 @@ impl Gallery {
             | Page::Border
             | Page::PathIcon
             | Page::Flyout => self.render_type_samples(cx),
+            Page::Icon => return self.resources.icon_browser(window, cx),
             Page::Overview
             | Page::AboutUs
-            | Page::Icon
             | Page::Variables
             | Page::HighContrastTheme
             | Page::ThemeVariantScope
