@@ -7,6 +7,7 @@ rust-version = "1.100"
 description = "Semi Design 风格的 GPUI Kit 主题与控件外观（非官方）"
 keywords = ["gpui", "semi", "theme", "ui"]
 categories = ["gui"]
+exclude = ["/skills/"]
 
 [[example]]
 name = "gallery"

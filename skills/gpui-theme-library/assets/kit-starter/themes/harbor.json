@@ -1,0 +1,45 @@
+{
+  "name": "Harbor",
+  "themes": [
+    {
+      "name": "Harbor Light",
+      "mode": "light",
+      "radius": 5,
+      "radius.lg": 8,
+      "colors": {
+        "background": "#FCFDFC",
+        "foreground": "#132E29",
+        "border": "#C7DAD5",
+        "ring": "#00786A",
+        "primary.background": "#006B60",
+        "primary.foreground": "#FFFFFF",
+        "primary.hover.background": "#005B51",
+        "primary.active.background": "#00453E",
+        "secondary.background": "#E3F5F1",
+        "secondary.foreground": "#153F38",
+        "secondary.hover.background": "#C8EDE5",
+        "secondary.active.background": "#A9DDD3"
+      }
+    },
+    {
+      "name": "Harbor Dark",
+      "mode": "dark",
+      "radius": 5,
+      "radius.lg": 8,
+      "colors": {
+        "background": "#10211F",
+        "foreground": "#E0F6F1",
+        "border": "#34534E",
+        "ring": "#70DEC9",
+        "primary.background": "#70DEC9",
+        "primary.foreground": "#10211F",
+        "primary.hover.background": "#8CEAD7",
+        "primary.active.background": "#55CEBA",
+        "secondary.background": "#1C423B",
+        "secondary.foreground": "#D5F1EA",
+        "secondary.hover.background": "#24594E",
+        "secondary.active.background": "#30695E"
+      }
+    }
+  ]
+}

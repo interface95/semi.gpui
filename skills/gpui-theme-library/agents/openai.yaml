@@ -1,0 +1,4 @@
+interface:
+  display_name: "GPUI 主题库开发"
+  short_description: "设计和实现 Rust GPUI 主题库，验证亮暗配色、控件状态与主题切换"
+  default_prompt: "Use $gpui-theme-library to build or extend a reusable Rust GPUI theme library for this workspace and verify its theme transitions and rendered controls."
