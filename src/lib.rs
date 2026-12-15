@@ -18,6 +18,13 @@
 //! 需要高对比度时，用 [`theme::apply`] 选择 [`theme::CONTRAST_LIGHT`] 和
 //! [`theme::CONTRAST_DARK`]。用 [`theme::preview`] 可以在不切换全局主题的情况下解析局部配色。
 //!
+//! # 图标
+//!
+//! [`SemiIcon`] 可直接传入 GPUI Kit 的 `Button::icon` 和 `Icon::new`。
+//! 图标以 SVG 内嵌，保留宿主的资源加载器。用 [`SemiIcon::ALL`] 枚举，
+//! 用 [`SemiIcon::from_key`] 解析 Semi.Avalonia 资源键。用法见 [`icons`]。
+//! 运行 `cargo run --example gallery -- --page Icon` 可搜索、预览并复制图标名称。
+//!
 //! # 主题与组件
 //!
 //! [`theme`] 复用 GPUI Kit 的主题注册表。宿主有自己的主题选择器时，可以先用
@@ -174,6 +181,7 @@
 //! 否则依赖图里会出现两套互不兼容的 GPUI 类型。
 
 pub mod components;
+pub mod icons;
 pub mod styles;
 pub mod theme;
 
@@ -209,4 +217,5 @@ pub use components::progress::{ProgressKind, ProgressLabel, SemiProgress, SemiSl
 pub use components::tag::{SemiTag, TagAppearance};
 pub use components::toggle::{ToggleSize, ToggleSwitch};
 pub use components::typography::{SemiHyperlinkButton, SemiSelectableText};
+pub use icons::{SemiIcon, SemiIconStyle};
 pub use theme::{SemanticColor, init, toggle_mode};
