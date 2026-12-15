@@ -2,36 +2,73 @@
 
 #[path = "view/buttons.rs"]
 mod buttons;
+#[path = "view/choices.rs"]
+mod choices;
+#[path = "view/chooser.rs"]
+mod chooser;
+#[path = "view/collections.rs"]
+mod collections;
+#[path = "view/feedback.rs"]
+mod feedback;
+#[path = "view/fields.rs"]
+mod fields;
+#[path = "view/forms.rs"]
+mod forms;
+#[path = "view/grid.rs"]
+mod grid;
+#[path = "view/identity.rs"]
+mod identity;
+#[path = "view/layout.rs"]
+mod layout;
+#[path = "view/modals.rs"]
+mod modals;
 #[path = "view/navigation.rs"]
 mod navigation;
+#[path = "view/overlays.rs"]
+mod overlays;
+#[path = "view/palette.rs"]
+mod palette;
+#[path = "view/pickers.rs"]
+mod pickers;
+#[path = "view/ranges.rs"]
+mod ranges;
+#[path = "view/resources.rs"]
+mod resources;
 #[path = "view/samples.rs"]
 mod samples;
+#[path = "view/selectors.rs"]
+mod selectors;
+#[path = "view/slides.rs"]
+mod slides;
+#[path = "view/tabs.rs"]
+mod tabs;
+#[path = "view/tags.rs"]
+mod tags;
 #[path = "view/themes.rs"]
 mod themes;
+#[path = "view/toggles.rs"]
+mod toggles;
+#[path = "view/type_samples.rs"]
+mod type_samples;
 
+pub(crate) use navigation::Page;
 pub(crate) use themes::init_theme;
 
 use gpui_kit::component::{
-    ActiveTheme as _, IconName, IndexPath, StyledExt as _, TitleBar,
+    ActiveTheme as _, IconName, StyledExt as _, TitleBar, WindowExt as _,
     button::{Button, ButtonVariants as _},
     h_flex,
-    input::{InputEvent, InputState, TextareaState},
+    input::{InputEvent, InputState},
     scroll::ScrollableElement as _,
-    select::SelectState,
-    slider::{SliderEvent, SliderState},
     v_flex,
 };
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use std::collections::HashMap;
 
-use navigation::Page;
-
-const LANGUAGES: [&str; 4] = ["Rust", "TypeScript", "Go", "Swift"];
-const TABS: [&str; 3] = ["文档", "快速起步", "帮助"];
-
 pub struct Gallery {
     page: Page,
+    menu_focus: FocusHandle,
     menu_expanded: bool,
     menu_scroll: ScrollHandle,
     icon_scroll: ScrollHandle,
@@ -40,47 +77,38 @@ pub struct Gallery {
     english_menu: bool,
     // 同一组的按钮可以分别切换。None 表示三态按钮的中间状态。
     toggles: HashMap<(&'static str, usize), Option<bool>>,
-    name_input: Entity<InputState>,
-    search_input: Entity<InputState>,
-    disabled_input: Entity<InputState>,
-    size_inputs: [Entity<InputState>; 3],
-    notes: Entity<TextareaState>,
-    language: Entity<SelectState<Vec<&'static str>>>,
-    volume: Entity<SliderState>,
-    volume_value: f32,
-    agreed: bool,
-    newsletter: bool,
-    wifi: bool,
-    size_index: usize,
-    tab_index: usize,
-    alert_visible: bool,
+    palette: palette::Palette,
+    fields: fields::Fields,
+    identity: identity::Identity,
+    modals: modals::Modals,
+    overlays: overlays::Overlays,
+    pickers: pickers::Pickers,
+    grid: grid::Grid,
+    resources: resources::Resources,
+    type_samples: type_samples::TypeSamples,
+    chooser: chooser::Chooser,
+    slides: slides::Slides,
+    selectors: selectors::Selectors,
+    forms: forms::Forms,
+    collections: collections::Collections,
+    layout: layout::Layout,
+    ranges: ranges::Ranges,
+    choices: choices::Choices,
+    switches: toggles::Switches,
+    tabs: tabs::Tabs,
+    tags: tags::Tags,
+    feedback: feedback::Feedback,
     loading: bool,
     _subscriptions: Vec<Subscription>,
 }
 
 impl Gallery {
-    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub(crate) fn new(page: Page, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let menu_search = cx.new(|cx| {
             InputState::new(window, cx)
                 .placeholder("搜索组件或分类")
                 .clean_on_escape()
         });
-        let name_input = cx.new(|cx| InputState::new(window, cx).placeholder("请输入用户名"));
-        let search_input = cx.new(|cx| InputState::new(window, cx).placeholder("搜索组件"));
-        let disabled_input = cx.new(|cx| InputState::new(window, cx).default_value("不可编辑"));
-        let size_inputs = ["小", "默认", "大"]
-            .map(|label| cx.new(|cx| InputState::new(window, cx).placeholder(label)));
-        let notes = cx.new(|cx| TextareaState::new(window, cx).auto_grow(3, 6));
-        let language =
-            cx.new(|cx| SelectState::new(LANGUAGES.to_vec(), Some(IndexPath::new(0)), window, cx));
-        let volume = cx.new(|_| {
-            SliderState::new()
-                .min(0.)
-                .max(100.)
-                .step(1.)
-                .default_value(40.)
-        });
-
         let window_handle = window.window_handle();
         let shortcut = navigation::search_shortcut(cx);
         let subscriptions = vec![
@@ -90,17 +118,13 @@ impl Gallery {
                     || event.action.is_some()
                     || event.keystroke.key != shortcut.key
                     || event.keystroke.modifiers != shortcut.modifiers
+                    || window.has_active_dialog(cx)
+                    || window.has_active_sheet(cx)
                 {
                     return;
                 }
 
                 this.focus_menu_search(window, cx);
-            }),
-            cx.subscribe(&volume, |this, _, event: &SliderEvent, cx| {
-                if let SliderEvent::Change(value) = event {
-                    this.volume_value = value.start();
-                    cx.notify();
-                }
             }),
             cx.subscribe(
                 &menu_search,
@@ -118,8 +142,9 @@ impl Gallery {
             ),
         ];
 
-        Self {
-            page: Page::Button,
+        let mut gallery = Self {
+            page,
+            menu_focus: cx.focus_handle(),
             menu_expanded: true,
             menu_scroll: ScrollHandle::new(),
             icon_scroll: ScrollHandle::new(),
@@ -127,23 +152,44 @@ impl Gallery {
             menu_search,
             english_menu: false,
             toggles: HashMap::new(),
-            name_input,
-            search_input,
-            disabled_input,
-            size_inputs,
-            notes,
-            language,
-            volume,
-            volume_value: 40.,
-            agreed: true,
-            newsletter: false,
-            wifi: true,
-            size_index: 1,
-            tab_index: 0,
-            alert_visible: true,
+            palette: palette::Palette::default(),
+            fields: fields::Fields::new(window, cx),
+            identity: identity::Identity::default(),
+            modals: modals::Modals::new(window, cx),
+            overlays: overlays::Overlays::default(),
+            pickers: pickers::Pickers::new(window, cx),
+            grid: grid::Grid::new(window, cx),
+            resources: resources::Resources::new(window, cx),
+            type_samples: type_samples::TypeSamples::new(window, cx),
+            chooser: chooser::Chooser::new(window, cx),
+            slides: slides::Slides::new(window, cx),
+            selectors: selectors::Selectors::new(window, cx),
+            forms: forms::Forms::new(window, cx),
+            collections: collections::Collections::new(window, cx),
+            layout: layout::Layout::new(window, cx),
+            ranges: ranges::Ranges::new(cx),
+            choices: choices::Choices::default(),
+            switches: toggles::Switches::default(),
+            tabs: tabs::Tabs::default(),
+            tags: tags::Tags::default(),
+            feedback: feedback::Feedback::default(),
             loading: false,
             _subscriptions: subscriptions,
-        }
+        };
+        gallery.expand_menu(cx);
+        gallery
+    }
+
+    fn scroll_page(&self, content: impl IntoElement) -> Div {
+        div().flex_1().min_w_0().min_h_0().child(
+            v_flex()
+                .size_full()
+                .p_2()
+                .pr_4()
+                .overflow_y_scrollbar()
+                .id(("gallery-page", self.page as usize))
+                .child(content),
+        )
     }
 
     fn page_header(&self, cx: &Context<Self>) -> Div {
@@ -184,6 +230,7 @@ impl Render for Gallery {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         v_flex()
             .size_full()
+            .on_key_down(cx.listener(Self::navigate_menu))
             .bg(cx.theme().background)
             .text_color(cx.theme().foreground)
             .text_sm()
@@ -205,17 +252,7 @@ impl Render for Gallery {
                             .pb_2()
                             .bg(cx.theme().tokens.background.background)
                             .child(self.page_header(cx))
-                            .child(
-                                div().flex_1().min_h_0().child(
-                                    v_flex()
-                                        .size_full()
-                                        .p_2()
-                                        .pr_4()
-                                        .overflow_y_scrollbar()
-                                        .id(("gallery-page", self.page as usize))
-                                        .child(self.render_page(cx)),
-                                ),
-                            ),
+                            .child(self.render_page(window, cx)),
                     ),
             )
     }
@@ -239,3 +276,11 @@ fn demo_group(header: impl IntoElement, content: impl IntoElement, cx: &App) -> 
         )
         .child(div().p_4().child(content))
 }
+
+#[cfg(test)]
+#[path = "view/catalog_tests.rs"]
+mod catalog_tests;
+
+#[cfg(test)]
+#[path = "view/test_support.rs"]
+pub(crate) mod test_support;

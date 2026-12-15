@@ -19,47 +19,148 @@ use gpui_semi::{
     styles::{Density, EMPHASIS},
 };
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(super) enum Page {
-    Palette,
-    Button,
-    CheckBox,
-    RadioButton,
-    ToggleSwitch,
-    TextBox,
-    ComboBox,
-    Slider,
-    TabControl,
-    Tag,
-    Badge,
-    Avatar,
-    Alert,
-    ProgressBar,
-    Notification,
+// 每个条目同时生成路由、双语名称和窄栏图标，目录顺序与两种侧栏一致。
+macro_rules! catalog {
+    ($(($section:literal, $english:literal) => [$( $page:ident : $label:literal, $icon:ident; )+])+) => {
+        #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+        #[expect(clippy::enum_variant_names, reason = "保留上游 ContentPage、DrawerPage 等公开名称作为启动参数")]
+        pub(crate) enum Page { $($( $page, )+)+ }
+
+        impl Page {
+            pub(super) fn details(self) -> (&'static str, &'static str, IconName) {
+                match self {
+                    $($( Self::$page => ($label, stringify!($page), IconName::$icon), )+)+
+                }
+            }
+        }
+
+        pub(super) const SECTIONS: &[(&str, &str, &[Page])] = &[
+            $(($section, $english, &[$( Page::$page, )+]),)+
+        ];
+    };
+}
+
+catalog! {
+    ("资源浏览器", "Resource Browser") => [
+        Palette: "调色板", Palette;
+    ]
+    ("按钮", "Button") => [
+        Button: "按钮", MousePointerClick;
+        CheckBox: "复选框", SquareCheck;
+        RadioButton: "单选按钮", CircleDot;
+        ToggleSwitch: "切换开关", ToggleRight;
+    ]
+    ("输入", "Input") => [
+        TextBox: "文本框", TextCursorInput;
+        ComboBox: "组合框", SquareChevronDown;
+        Slider: "滑块", SlidersHorizontal;
+    ]
+    ("导航", "Navigation") => [
+        TabControl: "选项卡控件", PanelTop;
+    ]
+    ("展示", "Display") => [
+        Tag: "标签", Tag;
+        Badge: "徽章", BadgeCheck;
+        Avatar: "头像", CircleUserRound;
+    ]
+    ("反馈", "Feedback") => [
+        Alert: "提示", CircleAlert;
+        Notification: "通知", Bell;
+        ProgressBar: "进度条", LoaderCircle;
+    ]
+    ("表单", "Form") => [
+        NumericUpDown: "数字输入", ListOrdered;
+        AutoCompleteBox: "自动补全", TextSearch;
+        ButtonSpinner: "内容步进", ChevronsUpDown;
+        DataValidationErrors: "表单校验", ShieldAlert;
+        ManagedFileChooser: "文件选择", FolderOpen;
+        ColorPicker: "颜色选择器", Pipette;
+    ]
+    ("文本与图标", "Typography") => [
+        TextBlock: "文本", Type;
+        SelectableTextBlock: "可选文本", ScanText;
+        HyperlinkButton: "超链接按钮", Link;
+        Label: "标签文本", Captions;
+        PathIcon: "路径图标", PenTool;
+        Border: "边框容器", SquareDashed;
+    ]
+    ("布局", "Layout") => [
+        Expander: "折叠面板", PanelTopOpen;
+        HeaderedContentControl: "标题容器", PanelTopDashed;
+        GridSplitter: "分隔条", Columns2;
+        SplitView: "分栏", PanelLeft;
+        ScrollViewer: "滚动容器", ScrollText;
+        TabStrip: "标签栏", GalleryHorizontal;
+    ]
+    ("页面容器", "Pages") => [
+        ContentPage: "内容页面", FileText;
+        NavigationPage: "导航页面", Route;
+        TabbedPage: "标签页面", PanelsTopLeft;
+        DrawerPage: "抽屉布局", PanelRightOpen;
+        CarouselPage: "轮播页面", GalleryVerticalEnd;
+    ]
+    ("内容浏览", "Browsing") => [
+        Carousel: "轮播", GalleryHorizontalEnd;
+        PipsPager: "圆点分页", Ellipsis;
+        RefreshContainer: "下拉刷新", RefreshCw;
+        TreeView: "树形视图", ListTree;
+        ListBox: "列表选择", List;
+    ]
+    ("命令", "Commands") => [
+        CommandBar: "命令栏", Command;
+        Menu: "菜单", Menu;
+    ]
+    ("主题资源", "Theme resources") => [
+        Icon: "图标库", Shapes;
+        Variables: "主题变量", Variable;
+        HighContrastTheme: "高对比度", Contrast;
+        ThemeVariantScope: "局部主题", Blend;
+        WindowCustomizationsPage: "窗口定制", AppWindowMac;
+    ]
+    ("项目", "Project") => [
+        Overview: "概览", LayoutDashboard;
+        AboutUs: "关于", Info;
+    ]
+    ("弹层", "Overlays") => [
+        Dialog: "对话框", AppWindow;
+        Drawer: "抽屉", PanelRight;
+        Popover: "气泡卡片", MessageSquare;
+        Tooltip: "文字提示", MessageCircle;
+        DropdownMenu: "下拉菜单", SquareMenu;
+        Flyout: "浮出面板", PanelBottomOpen;
+    ]
+    ("日期与时间", "Date & Time") => [
+        Calendar: "内嵌日历", Calendar;
+        CalendarDatePicker: "日历输入", CalendarRange;
+        DatePicker: "日期选择器", CalendarDays;
+        TimePicker: "时间选择器", Clock;
+    ]
+    ("数据", "Data") => [
+        TableView: "轻量表格", TableProperties;
+        DataGrid: "数据表格", Table;
+    ]
 }
 
 impl Page {
-    fn details(self) -> (&'static str, &'static str, IconName) {
-        match self {
-            Self::Palette => ("调色板", "Palette", IconName::Palette),
-            Self::Button => ("按钮", "Button", IconName::MousePointerClick),
-            Self::CheckBox => ("复选框", "CheckBox", IconName::SquareCheck),
-            Self::RadioButton => ("单选按钮", "RadioButton", IconName::CircleDot),
-            Self::ToggleSwitch => ("切换开关", "ToggleSwitch", IconName::ToggleRight),
-            Self::TextBox => ("文本框", "TextBox", IconName::TextCursorInput),
-            Self::ComboBox => ("组合框", "ComboBox", IconName::SquareChevronDown),
-            Self::Slider => ("滑块", "Slider", IconName::SlidersHorizontal),
-            Self::TabControl => ("选项卡控件", "TabControl", IconName::PanelTop),
-            Self::Tag => ("标签", "Tag", IconName::Tag),
-            Self::Badge => ("徽章", "Badge", IconName::BadgeCheck),
-            Self::Avatar => ("头像", "Avatar", IconName::CircleUserRound),
-            Self::Alert => ("提示", "Alert", IconName::CircleAlert),
-            Self::ProgressBar => ("进度条", "ProgressBar", IconName::LoaderCircle),
-            Self::Notification => ("通知", "Notification", IconName::Bell),
-        }
+    /// 启动参数按控件名精确匹配，避免把分类或搜索结果的第一项当作指定页面。
+    pub(crate) fn from_key(key: &str) -> std::io::Result<Self> {
+        let key = normalized(key);
+        SECTIONS
+            .iter()
+            .flat_map(|(_, _, pages)| pages.iter().copied())
+            .find(|page| {
+                let (name, english, _) = page.details();
+                name == key || english.eq_ignore_ascii_case(&key)
+            })
+            .ok_or_else(|| {
+                std::io::Error::new(
+                    std::io::ErrorKind::InvalidInput,
+                    format!("--page 需要完整控件名，例如 Badge 或 徽章，收到「{key}」"),
+                )
+            })
     }
 
-    pub(super) fn title(self, english: bool) -> SharedString {
+    pub(crate) fn title(self, english: bool) -> SharedString {
         let (name, key, _) = self.details();
         if english {
             return key.into();
@@ -68,33 +169,14 @@ impl Page {
     }
 }
 
-const SECTIONS: &[(&str, &str, &[Page])] = &[
-    ("资源浏览器", "Resource Browser", &[Page::Palette]),
-    (
-        "按钮",
-        "Button",
-        &[
-            Page::Button,
-            Page::CheckBox,
-            Page::RadioButton,
-            Page::ToggleSwitch,
-        ],
-    ),
-    (
-        "输入",
-        "Input",
-        &[Page::TextBox, Page::ComboBox, Page::Slider],
-    ),
-    ("导航", "Navigation", &[Page::TabControl]),
-    ("展示", "Display", &[Page::Tag, Page::Badge, Page::Avatar]),
-    (
-        "反馈",
-        "Feedback",
-        &[Page::Alert, Page::Notification, Page::ProgressBar],
-    ),
-];
-
 pub(super) const SECTION_COUNT: usize = SECTIONS.len();
+
+// 上游部分英文名称带空格，例如 About Us。搜索和启动参数接受两种拼写。
+fn normalized(text: &str) -> String {
+    text.split_whitespace()
+        .collect::<String>()
+        .to_ascii_lowercase()
+}
 
 pub(super) fn search_shortcut(cx: &App) -> Keystroke {
     Keystroke::parse_with_os("secondary-k", cx.platform_info().os).expect("有效的搜索快捷键")
@@ -104,16 +186,16 @@ fn filtered_sections(
     query: &str,
     english: bool,
 ) -> impl Iterator<Item = (usize, &'static str, Vec<Page>)> {
-    let query = query.trim().to_ascii_lowercase();
+    let query = normalized(query);
     SECTIONS
         .iter()
         .enumerate()
         .filter_map(move |(index, &(name, key, pages))| {
-            let show_all = name.contains(&query) || key.to_ascii_lowercase().contains(&query);
+            let show_all = name.contains(&query) || normalized(key).contains(&query);
             let items: Vec<_> = pages
                 .iter()
                 .copied()
-                .filter(|page| show_all || page.title(false).to_ascii_lowercase().contains(&query))
+                .filter(|page| show_all || normalized(&page.title(false)).contains(&query))
                 .collect();
             (!items.is_empty()).then_some((index, if english { key } else { name }, items))
         })
@@ -122,6 +204,9 @@ fn filtered_sections(
 pub(super) fn first_match(query: &str) -> Option<Page> {
     if query.trim().is_empty() {
         return None;
+    }
+    if let Ok(page) = Page::from_key(query) {
+        return Some(page);
     }
     let (_, _, pages) = filtered_sections(query, false).next()?;
     pages.first().copied()
@@ -141,7 +226,49 @@ fn icon_pages() -> impl Iterator<Item = (Page, bool)> {
 }
 
 impl Gallery {
-    fn expand_menu(&mut self, cx: &App) {
+    /// 整个目录共用一个页面焦点，Tab 可直接离开目录。方向键按当前过滤结果移动。
+    pub(super) fn navigate_menu(
+        &mut self,
+        event: &KeyDownEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let key = &event.keystroke;
+        if !self.menu_focus.is_focused(window)
+            || key.modifiers.modified()
+            || !matches!(key.key.as_str(), "up" | "down" | "home" | "end")
+        {
+            return;
+        }
+        let pages: Vec<Page> = if self.menu_expanded {
+            let query = self.menu_search.read(cx).value();
+            filtered_sections(&query, self.english_menu)
+                .filter(|(i, _, _)| !query.trim().is_empty() || !self.collapsed_sections[*i])
+                .flat_map(|(_, _, pages)| pages)
+                .collect()
+        } else {
+            icon_pages().map(|(page, _)| page).collect()
+        };
+        let Some(current) = pages.iter().position(|page| *page == self.page) else {
+            return;
+        };
+        let index = match key.key.as_str() {
+            "up" => current.saturating_sub(1),
+            "down" => (current + 1).min(pages.len() - 1),
+            "home" => 0,
+            _ => pages.len() - 1,
+        };
+        self.page = pages[index];
+        if self.menu_expanded {
+            self.expand_menu(cx);
+        } else {
+            self.icon_scroll.scroll_to_item(index);
+        }
+        cx.stop_propagation();
+        cx.notify();
+    }
+
+    pub(super) fn expand_menu(&mut self, cx: &App) {
         self.menu_expanded = true;
         // 完整菜单按分组滚动。保留原来的过滤和折叠状态，只定位可见的分组。
         let query = self.menu_search.read(cx).value();
@@ -379,8 +506,13 @@ impl Gallery {
             .selected(page == self.page)
             .collapsed(!self.menu_expanded)
             .into_button(cx)
-            .on_click(cx.listener(move |this, _, _, cx| {
+            .tab_stop(page == self.page)
+            .when(page == self.page, |button| {
+                button.track_focus(&self.menu_focus)
+            })
+            .on_click(cx.listener(move |this, _, window, cx| {
                 this.page = page;
+                this.menu_focus.focus(window, cx);
                 cx.notify();
             }))
     }

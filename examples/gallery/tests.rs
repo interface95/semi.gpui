@@ -1,12 +1,13 @@
-use super::Gallery;
+use super::view::{
+    Page,
+    test_support::{open_gallery, open_page, with_gallery},
+};
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::test::{TestAppContextExt as _, TestQueryExt as _, TestWindowExt as _};
-use gpui_kit::{
-    App, AppContext, ScrollDelta, TestAppContext, Window, WindowHandle, base, point, px, size,
-};
+use gpui_kit::{AppContext, ScrollDelta, TestAppContext, Window, point, px};
 use std::time::Duration;
 
-const MENU_PAGES: [&str; 15] = [
+const MENU_PAGES: [&str; 64] = [
     "Palette",
     "Button",
     "CheckBox",
@@ -22,33 +23,56 @@ const MENU_PAGES: [&str; 15] = [
     "Alert",
     "Notification",
     "ProgressBar",
+    "NumericUpDown",
+    "AutoCompleteBox",
+    "ButtonSpinner",
+    "DataValidationErrors",
+    "ManagedFileChooser",
+    "ColorPicker",
+    "TextBlock",
+    "SelectableTextBlock",
+    "HyperlinkButton",
+    "Label",
+    "PathIcon",
+    "Border",
+    "Expander",
+    "HeaderedContentControl",
+    "GridSplitter",
+    "SplitView",
+    "ScrollViewer",
+    "TabStrip",
+    "ContentPage",
+    "NavigationPage",
+    "TabbedPage",
+    "DrawerPage",
+    "CarouselPage",
+    "Carousel",
+    "PipsPager",
+    "RefreshContainer",
+    "TreeView",
+    "ListBox",
+    "CommandBar",
+    "Menu",
+    "Icon",
+    "Variables",
+    "HighContrastTheme",
+    "ThemeVariantScope",
+    "WindowCustomizationsPage",
+    "Overview",
+    "AboutUs",
+    "Dialog",
+    "Drawer",
+    "Popover",
+    "Tooltip",
+    "DropdownMenu",
+    "Flyout",
+    "Calendar",
+    "CalendarDatePicker",
+    "DatePicker",
+    "TimePicker",
+    "TableView",
+    "DataGrid",
 ];
-
-fn open_gallery(cx: &mut TestAppContext, width: f32, height: f32) -> WindowHandle<base::Root> {
-    cx.update(|cx| {
-        gpui_kit::init(cx);
-        gpui_semi::init(cx);
-        cx.set_reduce_motion(true);
-    });
-    cx.open_window(size(px(width), px(height)), |window, cx| {
-        let gallery = cx.new(|cx| Gallery::new(window, cx));
-        base::Root::new(gallery, window, cx)
-    })
-}
-
-fn with_gallery(
-    cx: &mut TestAppContext,
-    width: f32,
-    height: f32,
-    check: impl FnOnce(&mut Window, &mut App),
-) {
-    let handle = open_gallery(cx, width, height);
-    cx.update_window(handle.into(), |_, window, cx| {
-        window.render_frame(cx);
-        check(window, cx);
-    })
-    .unwrap();
-}
 
 #[gpui_kit::test]
 fn opens_on_button_with_four_themes_and_three_sizes(cx: &mut TestAppContext) {
@@ -89,6 +113,31 @@ fn opens_on_button_with_four_themes_and_three_sizes(cx: &mut TestAppContext) {
         }
         assert_eq!(window.find("disabled-solid").disabled(), Some(true));
     });
+}
+
+#[test]
+fn gallery_startup_accepts_exact_page_names_in_either_language() {
+    for key in MENU_PAGES {
+        let page = Page::from_key(&key.to_ascii_lowercase()).unwrap();
+        assert_eq!(page.title(true).as_ref(), key);
+    }
+    assert!(Page::from_key(" 通知 ").unwrap() == Page::Notification);
+    assert!(Page::from_key("输入").is_err());
+    assert!(Page::from_key("").is_err());
+}
+
+#[gpui_kit::test]
+fn startup_reveals_the_requested_page_in_a_short_sidebar(cx: &mut TestAppContext) {
+    let handle = open_page(cx, Page::Notification, 760., 520.);
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+        let item = window.find("Notification");
+        assert_eq!(item.selected(), Some(true));
+        assert!(item.visible());
+        assert!(item.bounds().bottom() <= window.find("toggle-mode").bounds().top());
+        assert!(window.find("notify-info").visible());
+    })
+    .unwrap();
 }
 
 #[gpui_kit::test]
@@ -141,11 +190,21 @@ fn navigation_repaints_from_the_active_sidebar_colors(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn standard_window_fits_the_full_sidebar_above_the_footer(cx: &mut TestAppContext) {
-    with_gallery(cx, 1280., 820., |window, _| {
+fn standard_window_scrolls_all_sidebar_items_above_the_footer(cx: &mut TestAppContext) {
+    with_gallery(cx, 1280., 820., |window, cx| {
         let mut previous_bottom = window.find("menu-search").bounds().bottom() + px(4.);
         let limit = window.find("menu-settings").bounds().top() - px(4.);
-        for name in MENU_PAGES {
+        for (index, name) in MENU_PAGES.into_iter().enumerate() {
+            if window.find(name).bounds().bottom() > limit {
+                let delta = window.find("menu-search").bounds().bottom() + px(10.)
+                    - window.find(name).bounds().top();
+                window.scroll(
+                    MENU_PAGES[index - 1],
+                    ScrollDelta::Pixels(point(px(0.), delta)),
+                    cx,
+                );
+                previous_bottom = window.find("menu-search").bounds().bottom() + px(4.);
+            }
             let item = window.find(name);
             let bounds = item.bounds();
             assert!(bounds.top() >= previous_bottom, "{name}");
@@ -269,7 +328,18 @@ fn icon_rail_keeps_all_pages_accessible_and_selectable(cx: &mut TestAppContext) 
         assert!(window.try_find("menu-search").is_none());
         assert!(window.try_find(("menu-section", 1usize)).is_none());
         let mut bottom = window.find("menu-search-button").bounds().bottom();
-        for (name, full) in MENU_PAGES.into_iter().zip(labels) {
+        let limit = window.find("docs").bounds().top();
+        for (index, (name, full)) in MENU_PAGES.into_iter().zip(labels).enumerate() {
+            if window.find(name).bounds().bottom() > limit {
+                let delta = window.find("menu-search-button").bounds().bottom() + px(10.)
+                    - window.find(name).bounds().top();
+                window.scroll(
+                    MENU_PAGES[index - 1],
+                    ScrollDelta::Pixels(point(px(0.), delta)),
+                    cx,
+                );
+                bottom = window.find("menu-search-button").bounds().bottom();
+            }
             let item = window.find(name);
             let bounds = item.bounds();
             assert!(item.visible(), "{name}");
@@ -288,6 +358,11 @@ fn icon_rail_keeps_all_pages_accessible_and_selectable(cx: &mut TestAppContext) 
             bottom = tool.bounds().bottom();
         }
 
+        window.scroll(
+            "DataGrid",
+            ScrollDelta::Pixels(point(px(0.), px(5000.))),
+            cx,
+        );
         window.click("CheckBox", cx);
         assert!(window.find("agreed").visible());
         assert_eq!(window.find("CheckBox").selected(), Some(true));
@@ -328,20 +403,20 @@ fn short_icon_rail_scrolls_between_fixed_search_and_tools(cx: &mut TestAppContex
         let search = window.find("menu-search-button").bounds();
         let footer = window.find("docs").bounds();
         let content = window.find(("Light", 0usize)).bounds();
-        window.scroll("Button", ScrollDelta::Pixels(point(px(0.), px(-1000.))), cx);
+        window.scroll("Button", ScrollDelta::Pixels(point(px(0.), px(-5000.))), cx);
 
         assert_eq!(window.find("menu-search-button").bounds(), search);
         assert_eq!(window.find("docs").bounds(), footer);
         assert_eq!(window.find(("Light", 0usize)).bounds(), content);
-        assert!(window.find("ProgressBar").bounds().bottom() <= footer.top());
-        window.click("ProgressBar", cx);
+        assert!(window.find("DataGrid").bounds().bottom() <= footer.top());
+        window.click("DataGrid", cx);
         window.click("toggle-mode", cx);
         assert!(cx.theme().is_dark());
-        assert_eq!(window.find("ProgressBar").selected(), Some(true));
+        assert_eq!(window.find("DataGrid").selected(), Some(true));
         assert_eq!(window.find("menu-toggle").expanded(), Some(false));
 
         window.click("menu-toggle", cx);
-        let selected = window.find("ProgressBar");
+        let selected = window.find("DataGrid");
         assert_eq!(selected.selected(), Some(true));
         assert!(selected.visible());
         assert!(selected.bounds().top() >= window.find("menu-search").bounds().bottom());
@@ -476,20 +551,20 @@ fn menu_scroll_does_not_displace_footer_or_content(cx: &mut TestAppContext) {
         let title = window.find("menu-search").bounds();
         let button = window.find(("Solid", 0usize)).bounds();
 
-        window.scroll("Button", ScrollDelta::Pixels(point(px(0.), px(-1000.))), cx);
+        window.scroll("Button", ScrollDelta::Pixels(point(px(0.), px(-5000.))), cx);
 
         assert_eq!(window.find("menu-settings").bounds(), footer);
         assert_eq!(window.find("menu-search").bounds(), title);
         assert_eq!(window.find(("Solid", 0usize)).bounds(), button);
         assert!(!window.find("Button").visible());
-        window.click("ProgressBar", cx);
-        assert_eq!(window.find("ProgressBar").selected(), Some(true));
+        window.click("DataGrid", cx);
+        assert_eq!(window.find("DataGrid").selected(), Some(true));
         window.click("toggle-mode", cx);
         assert!(cx.theme().is_dark());
-        assert_eq!(window.find("ProgressBar").selected(), Some(true));
+        assert_eq!(window.find("DataGrid").selected(), Some(true));
 
         window.click("menu-toggle", cx);
-        let selected = window.find("ProgressBar");
+        let selected = window.find("DataGrid");
         assert_eq!(selected.selected(), Some(true));
         assert!(selected.visible());
         assert!(selected.bounds().top() >= window.find("menu-search-button").bounds().bottom());
@@ -601,5 +676,135 @@ fn sidebar_search_uses_a_distinct_fill_and_preserves_hover(cx: &mut TestAppConte
                 }
             }
         }
+    });
+}
+
+#[gpui_kit::test]
+fn input_variants_keep_their_own_values_and_password_visibility(cx: &mut TestAppContext) {
+    with_gallery(cx, 1280., 820., |window, cx| {
+        window.click("TextBox", cx);
+        let disabled = window.find("text-disabled");
+        assert_eq!(disabled.value(), Some("不可编辑"));
+        window.click("text-disabled", cx);
+        assert_ne!(window.find("text-disabled").focused(), Some(true));
+        let name = window.find("text-name");
+        let search = window.find("text-search");
+        assert_eq!(name.bounds().top(), search.bounds().top());
+        window.click("text-domain", cx);
+        window.input("example", cx);
+        let toggle_label = window.find("toggle-mask").label().unwrap().to_owned();
+        window.click("toggle-mask", cx);
+        assert_ne!(
+            window.find("toggle-mask").label(),
+            Some(toggle_label.as_str())
+        );
+        window.click("toggle-mask", cx);
+        assert_eq!(
+            window.find("toggle-mask").label(),
+            Some(toggle_label.as_str())
+        );
+        window.click("toggle-mode", cx);
+        window.click("ComboBox", cx);
+        window.click("TextBox", cx);
+        assert_eq!(window.find("text-domain").value(), Some("example"));
+        assert_eq!(window.find("text-name").value().unwrap_or_default(), "");
+    });
+}
+
+#[gpui_kit::test]
+fn combo_variants_keep_their_selection_and_disabled_state(cx: &mut TestAppContext) {
+    let handle = open_gallery(cx, 1280., 820.);
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+        window.click("ComboBox", cx);
+        assert_eq!(window.find("combo-clear").value(), Some("Rust"));
+        assert_eq!(window.find("combo-disabled").disabled(), Some(true));
+        window.click("combo-disabled", cx);
+        assert_ne!(window.find("combo-disabled").expanded(), Some(true));
+        let heights = ["combo-small", "combo-medium", "combo-large"]
+            .map(|id| window.find(id).bounds().size.height);
+        assert!(heights[0] < heights[1] && heights[1] < heights[2]);
+        window.click("combo-clear", cx);
+        window.render_frame(cx);
+        let option = window.find_by_label("TypeScript");
+        let id = option.path().last().unwrap().clone();
+        window.click(id, cx);
+    })
+    .unwrap();
+    cx.run_until_parked();
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+        assert_eq!(window.find("combo-clear").value(), Some("TypeScript"));
+        window.click("Button", cx);
+        window.click("ComboBox", cx);
+        assert_eq!(window.find("combo-clear").value(), Some("TypeScript"));
+    })
+    .unwrap();
+}
+
+#[gpui_kit::test]
+async fn searchable_combo_filters_and_clears_without_resetting_other_fields(
+    cx: &mut TestAppContext,
+) {
+    let handle = open_gallery(cx, 1280., 820.);
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+        window.click("ComboBox", cx);
+        window.click("combo-search", cx);
+    })
+    .unwrap();
+    cx.run_until_parked();
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+        assert!(window.find_by_label("TypeScript").visible());
+        window.input("kotl", cx);
+    })
+    .unwrap();
+    cx.wait_for(handle.into(), Duration::from_secs(1), |window, _| {
+        window.try_find_by_label("TypeScript").is_none()
+            && window.try_find_by_label("Kotlin").is_some()
+    })
+    .await;
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.press("enter", cx);
+    })
+    .unwrap();
+    cx.run_until_parked();
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+        assert_eq!(window.find("combo-search").value(), Some("Kotlin"));
+        window.within("combo-search").click("clean", cx);
+        assert_ne!(window.find("combo-search").value(), Some("Kotlin"));
+        assert_eq!(window.find("combo-clear").value(), Some("Rust"));
+    })
+    .unwrap();
+}
+
+#[gpui_kit::test]
+fn tab_styles_preserve_selection_and_skip_disabled_items(cx: &mut TestAppContext) {
+    with_gallery(cx, 1280., 820., |window, cx| {
+        window.click("TabControl", cx);
+        for bar in ["tabs-line", "tabs-card", "tabs-button"] {
+            let mut tabs = window.within(bar);
+            let disabled = tabs.find_by_label("无效");
+            assert_eq!(disabled.disabled(), Some(true));
+            let start = tabs.find_by_label("快速起步");
+            assert!(
+                start.bounds().size.width > tabs.find_by_label("文档").bounds().size.width,
+                "{bar} 应根据可见标题的长度分配宽度"
+            );
+            tabs.click(start.path().last().unwrap().clone(), cx);
+            assert_eq!(tabs.find_by_label("快速起步").selected(), Some(true));
+            tabs.click(disabled.path().last().unwrap().clone(), cx);
+            assert_eq!(tabs.find_by_label("快速起步").selected(), Some(true));
+        }
+        window.click("toggle-mode", cx);
+        assert_eq!(
+            window
+                .within("tabs-line")
+                .find_by_label("快速起步")
+                .selected(),
+            Some(true)
+        );
     });
 }

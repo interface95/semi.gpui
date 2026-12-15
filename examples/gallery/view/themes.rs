@@ -10,8 +10,11 @@ use gpui_semi::theme;
 
 const SEMI: (&str, &str) = (theme::LIGHT, theme::DARK);
 const ONE: (&str, &str) = (theme::ONE_LIGHT, theme::ONE_DARK);
+const CONTRAST: (&str, &str) = (theme::CONTRAST_LIGHT, theme::CONTRAST_DARK);
 
 pub(crate) fn init_theme(zed: bool, dark: bool, cx: &mut App) {
+    // Gallery 的控件和日历使用同一种语言，主题库不接管宿主的语言设置。
+    gpui_kit::component::set_locale("zh-CN");
     theme::register(cx);
     let pair = if zed { ONE } else { SEMI };
     let mode = if dark {
@@ -36,7 +39,7 @@ pub(super) fn picker(cx: &App) -> impl IntoElement {
         .dropdown_caret(true)
         .tooltip("切换主题")
         .dropdown_menu_with_anchor(Anchor::TopRight, move |mut menu, _, _| {
-            for (group, pair) in [("Semi Design", SEMI), ("Zed", ONE)] {
+            for (group, pair) in [("Semi Design", SEMI), ("Zed", ONE), ("高对比度", CONTRAST)] {
                 menu = menu.label(group);
                 for (name, mode) in [(pair.0, ThemeMode::Light), (pair.1, ThemeMode::Dark)] {
                     menu = menu.item(
@@ -62,6 +65,7 @@ fn gallery_and_screenshot_start_with_the_requested_palette(cx: &mut gpui_kit::Te
             (false, true, "Semi Dark"),
         ] {
             init_theme(zed, dark, cx);
+            assert_eq!(&*gpui_kit::component::locale(), "zh-CN");
             assert_eq!(cx.theme().theme_name().as_ref(), name);
             assert_eq!(cx.theme().is_dark(), dark);
         }
