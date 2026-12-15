@@ -1,0 +1,236 @@
+{
+  "name": "One",
+  "author": "Zed Industries",
+  "url": "https://github.com/zed-industries/zed/blob/635c316ad0416d98d06e4d6f2262bb8b85fc6e43/assets/themes/one/one.json",
+  "themes": [
+    {
+      "name": "One Light",
+      "mode": "light",
+      "radius": 3,
+      "radius.lg": 6,
+      "shadow": true,
+      "colors": {
+        "background": "#FAFAFA",
+        "foreground": "#242529",
+        "border": "#C9C9CA",
+        "input.border": "#C9C9CA",
+        "ring": "#7D82E8",
+        "caret": "#5C78E2",
+        "selection.background": "#5C79E266",
+        "overlay": "#24252933",
+
+        "primary.background": "#5C78E2",
+        "primary.hover.background": "#4D68D0",
+        "primary.active.background": "#3D58BC",
+        "primary.foreground": "#FFFFFF",
+
+        "secondary.background": "#EBEBEC",
+        "secondary.hover.background": "#DFDFE0",
+        "secondary.active.background": "#CACACA",
+        "secondary.foreground": "#242529",
+
+        "muted.background": "#EBEBEC",
+        "muted.foreground": "#58585A",
+        "accent.background": "#DFDFE0",
+        "accent.foreground": "#242529",
+
+        "info.background": "#0A7B92",
+        "info.hover.background": "#096A81",
+        "info.active.background": "#075A70",
+        "info.foreground": "#FFFFFF",
+
+        "success.background": "#669F59",
+        "success.hover.background": "#4F8846",
+        "success.active.background": "#3B7334",
+        "success.foreground": "#FFFFFF",
+
+        "warning.background": "#A48819",
+        "warning.hover.background": "#927613",
+        "warning.active.background": "#7B620E",
+        "warning.foreground": "#FFFFFF",
+
+        "danger.background": "#D36151",
+        "danger.hover.background": "#BD483C",
+        "danger.active.background": "#A63B32",
+        "danger.foreground": "#FFFFFF",
+
+        "button.background": "#00000000",
+        "button.hover.background": "#DFDFE0",
+        "button.active.background": "#CACACA",
+        "button.foreground": "#242529",
+
+        "button.primary.background": "#506BD0",
+        "button.primary.hover.background": "#405CC1",
+        "button.primary.active.background": "#334DAD",
+        "button.primary.foreground": "#FFFFFF",
+
+        "button.info.background": "#0A7B92",
+        "button.info.hover.background": "#096A81",
+        "button.info.active.background": "#075A70",
+        "button.info.foreground": "#FFFFFF",
+
+        "button.success.background": "#44813D",
+        "button.success.hover.background": "#387234",
+        "button.success.active.background": "#2C6229",
+        "button.success.foreground": "#FFFFFF",
+
+        "button.warning.background": "#8B7010",
+        "button.warning.hover.background": "#775F0E",
+        "button.warning.active.background": "#66500B",
+        "button.warning.foreground": "#FFFFFF",
+
+        "button.danger.background": "#BF4B3E",
+        "button.danger.hover.background": "#AB3E32",
+        "button.danger.active.background": "#95362B",
+        "button.danger.foreground": "#FFFFFF",
+
+        "link": "#5C78E2",
+        "link.hover": "#5C78E2",
+        "link.active": "#3D58BC",
+
+        "popover.background": "#EBEBEC",
+        "popover.foreground": "#242529",
+        "group_box.background": "#EBEBEC",
+        "title_bar.background": "#DCDCDD",
+        "title_bar.border": "#DFDFE0",
+
+        "sidebar.background": "#EBEBEC",
+        "sidebar.foreground": "#242529",
+        "sidebar.border": "#C9C9CA",
+        "sidebar.accent.background": "#DFDFE0",
+        "sidebar.accent.foreground": "#242529",
+        "sidebar.primary.background": "#CACACA",
+        "sidebar.primary.foreground": "#242529",
+
+        "list.hover.background": "#DFDFE0",
+        "list.active.background": "#5C78E233",
+        "list.active.border": "#5C78E2",
+
+        "switch.background": "#D3D3D4",
+        "switch.thumb.background": "#FFFFFF",
+        "slider.background": "#CACACA",
+        "slider.thumb.background": "#5C78E2",
+        "progress.bar.background": "#669F59",
+
+        "base.blue": "#5C78E2",
+        "base.cyan": "#0A7B92",
+        "base.green": "#669F59",
+        "base.magenta": "#950095",
+        "base.red": "#D36151",
+        "base.yellow": "#A48819"
+      }
+    },
+    {
+      "name": "One Dark",
+      "mode": "dark",
+      "radius": 3,
+      "radius.lg": 6,
+      "shadow": true,
+      "colors": {
+        "background": "#282C33",
+        "foreground": "#DCE0E5",
+        "border": "#464B57",
+        "input.border": "#464B57",
+        "ring": "#47679E",
+        "caret": "#74ADE8",
+        "selection.background": "#74ADE866",
+        "overlay": "#00000066",
+
+        "primary.background": "#74ADE8",
+        "primary.hover.background": "#8FBFF2",
+        "primary.active.background": "#659DDD",
+        "primary.foreground": "#282C33",
+
+        "secondary.background": "#2E343E",
+        "secondary.hover.background": "#363C46",
+        "secondary.active.background": "#454A56",
+        "secondary.foreground": "#DCE0E5",
+
+        "muted.background": "#2F343E",
+        "muted.foreground": "#A9AFBC",
+        "accent.background": "#363C46",
+        "accent.foreground": "#DCE0E5",
+
+        "info.background": "#56B6C2",
+        "info.hover.background": "#70CBD4",
+        "info.active.background": "#49A8B3",
+        "info.foreground": "#282C33",
+
+        "success.background": "#A1C181",
+        "success.hover.background": "#B4D38E",
+        "success.active.background": "#91B573",
+        "success.foreground": "#282C33",
+
+        "warning.background": "#DEC184",
+        "warning.hover.background": "#F1D493",
+        "warning.active.background": "#CDB075",
+        "warning.foreground": "#282C33",
+
+        "danger.background": "#D07277",
+        "danger.hover.background": "#E8878E",
+        "danger.active.background": "#C7686E",
+        "danger.foreground": "#282C33",
+
+        "button.background": "#00000000",
+        "button.hover.background": "#363C46",
+        "button.active.background": "#454A56",
+        "button.foreground": "#DCE0E5",
+
+        "button.info.background": "#56B6C2",
+        "button.info.hover.background": "#70CBD4",
+        "button.info.active.background": "#49A8B3",
+        "button.info.foreground": "#282C33",
+
+        "button.success.background": "#A1C181",
+        "button.success.hover.background": "#B4D38E",
+        "button.success.active.background": "#91B573",
+        "button.success.foreground": "#282C33",
+
+        "button.warning.background": "#DEC184",
+        "button.warning.hover.background": "#F1D493",
+        "button.warning.active.background": "#CDB075",
+        "button.warning.foreground": "#282C33",
+
+        "button.danger.background": "#EA858B",
+        "button.danger.hover.background": "#F5989C",
+        "button.danger.active.background": "#DD787F",
+        "button.danger.foreground": "#282C33",
+
+        "link": "#74ADE8",
+        "link.hover": "#74ADE8",
+        "link.active": "#659DDD",
+
+        "popover.background": "#2F343E",
+        "popover.foreground": "#DCE0E5",
+        "group_box.background": "#2F343E",
+        "title_bar.background": "#3B414D",
+        "title_bar.border": "#363C46",
+
+        "sidebar.background": "#2F343E",
+        "sidebar.foreground": "#DCE0E5",
+        "sidebar.border": "#464B57",
+        "sidebar.accent.background": "#363C46",
+        "sidebar.accent.foreground": "#DCE0E5",
+        "sidebar.primary.background": "#454A56",
+        "sidebar.primary.foreground": "#DCE0E5",
+
+        "list.hover.background": "#363C46",
+        "list.active.background": "#74ADE833",
+        "list.active.border": "#74ADE8",
+
+        "switch.background": "#414754",
+        "switch.thumb.background": "#DCE0E5",
+        "slider.background": "#454A56",
+        "slider.thumb.background": "#74ADE8",
+        "progress.bar.background": "#A1C181",
+
+        "base.blue": "#74ADE8",
+        "base.cyan": "#56B6C2",
+        "base.green": "#A1C181",
+        "base.magenta": "#C678DD",
+        "base.red": "#D07277",
+        "base.yellow": "#DEC184"
+      }
+    }
+  ]
+}

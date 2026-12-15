@@ -1,0 +1,152 @@
+//! 把展示页离屏渲染成图片，不依赖屏幕录制权限，用来核对外观。
+//!
+//! 用法：`cargo run --example screenshot -- [输出文件] [选项]`，默认输出到 `target/screenshots/gallery.png`。
+//!
+//! - `--zed` 选择 Zed One 配色，默认使用 Semi 配色
+//! - `--dark` 切换为暗色，可与 `--zed` 组合使用
+//! - `--size <宽>x<高>`：设置窗口大小，例如 `760x520`
+//! - `--scroll <距离>`：先向下滚动这么多
+//! - `--click <x>,<y>`：再点一下这个位置，例如让输入框获得焦点
+//! - `--hover <x>,<y>`：最后把鼠标停在这个位置
+//!
+//! 坐标和距离都是窗口内的逻辑像素；截图是 2 倍图时要先除以 2。
+
+#[path = "gallery/view.rs"]
+mod view;
+
+use std::{path::PathBuf, sync::Arc, time::Duration};
+
+use gpui_kit::*;
+
+use view::Gallery;
+
+struct Options {
+    output: PathBuf,
+    size: Size<Pixels>,
+    zed: bool,
+    dark: bool,
+    scroll: f32,
+    click: Option<Point<Pixels>>,
+    hover: Option<Point<Pixels>>,
+}
+
+fn main() -> Result<()> {
+    let options = parse_args();
+    if let Some(dir) = options.output.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+
+    let mut cx = VisualTestAppContext::with_asset_source(
+        platform::current_platform(false),
+        Arc::new(assets::AllAssets),
+    );
+    cx.update(|cx| {
+        init(cx);
+        view::init_theme(options.zed, options.dark, cx);
+    });
+
+    // 系统会把窗口高度限制在屏幕以内，所以靠 `--scroll` 分段截。
+    let window: AnyWindowHandle = cx
+        .open_offscreen_window(options.size, |window, cx| {
+            let gallery = cx.new(|cx| Gallery::new(window, cx));
+            cx.new(|cx| base::Root::new(gallery, window, cx))
+        })?
+        .into();
+    draw(&mut cx, window)?;
+
+    if options.scroll != 0. {
+        let viewport = cx.update_window(window, |_, window, _| window.viewport_size())?;
+        cx.simulate_event(
+            window,
+            ScrollEvent {
+                position: point(viewport.width * 0.5, viewport.height * 0.5),
+                delta: ScrollDelta::Pixels(point(px(0.), px(-options.scroll))),
+                ..Default::default()
+            },
+        );
+        draw(&mut cx, window)?;
+    }
+
+    if let Some(position) = options.click {
+        cx.simulate_click(window, position, Modifiers::default());
+        draw(&mut cx, window)?;
+    }
+
+    if let Some(position) = options.hover {
+        cx.simulate_mouse_move(window, position, None, Modifiers::default());
+        draw(&mut cx, window)?;
+    }
+
+    cx.capture_screenshot(window)?.save(&options.output)?;
+    println!("已保存 {}", options.output.display());
+
+    Ok(())
+}
+
+/// 连着画几帧，让弹层定位和过渡动画走完。
+fn draw(cx: &mut VisualTestAppContext, window: AnyWindowHandle) -> Result<()> {
+    for _ in 0..4 {
+        cx.run_until_parked();
+        cx.update_window(window, |_, window, cx| {
+            window.draw(cx).clear(cx);
+        })?;
+
+        // 动画按真实时间走，定时器按测试时钟走，两边都推进一下。
+        std::thread::sleep(Duration::from_millis(80));
+        cx.advance_clock(Duration::from_millis(80));
+    }
+
+    cx.run_until_parked();
+
+    Ok(())
+}
+
+fn parse_args() -> Options {
+    let mut options = Options {
+        output: PathBuf::from("target/screenshots/gallery.png"),
+        size: size(px(1080.), px(960.)),
+        zed: false,
+        dark: false,
+        scroll: 0.,
+        click: None,
+        hover: None,
+    };
+
+    let mut args = std::env::args().skip(1);
+    while let Some(arg) = args.next() {
+        let mut value = || args.next().unwrap_or_else(|| panic!("{arg} 后面缺少参数"));
+
+        match arg.as_str() {
+            "--zed" => options.zed = true,
+            "--dark" => options.dark = true,
+            "--size" => {
+                let dimensions = value();
+                let (width, height) = dimensions.split_once('x').expect("窗口大小格式为 宽x高");
+                let width = width.parse::<u16>().expect("宽度应为整数");
+                let height = height.parse::<u16>().expect("高度应为整数");
+                assert!(width > 0 && height > 0, "窗口大小必须为正数");
+                options.size = size(px(width.into()), px(height.into()));
+            }
+            "--scroll" => options.scroll = parse_number(&value()),
+            "--click" => options.click = Some(parse_point(&value())),
+            "--hover" => options.hover = Some(parse_point(&value())),
+            _ => options.output = PathBuf::from(&arg),
+        }
+    }
+
+    options
+}
+
+fn parse_number(text: &str) -> f32 {
+    text.trim()
+        .parse()
+        .unwrap_or_else(|_| panic!("无法解析数字：{text}"))
+}
+
+fn parse_point(text: &str) -> Point<Pixels> {
+    let (x, y) = text
+        .split_once(',')
+        .unwrap_or_else(|| panic!("坐标要写成 x,y：{text}"));
+
+    point(px(parse_number(x)), px(parse_number(y)))
+}

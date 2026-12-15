@@ -1,0 +1,20 @@
+[package]
+name = "gpui-semi"
+version = "0.1.0"
+edition = "2024"
+# 已验证 1.100.1 可以编译，1.98.1 不行：gpui 0.3.0 用到了当时还不稳定的 `str::trim_prefix`。
+rust-version = "1.100"
+description = "Semi Design 风格的 GPUI Kit 主题与控件外观（非官方）"
+keywords = ["gpui", "semi", "theme", "ui"]
+categories = ["gui"]
+
+[[example]]
+name = "gallery"
+test = true
+
+[dependencies]
+gpui-kit = "1.0.0"
+
+[dev-dependencies]
+# 测试和截图示例要用 `#[gpui_kit::test]` 与离屏渲染，需要这个 feature。
+gpui-kit = { version = "1.0.0", features = ["test-support"] }
