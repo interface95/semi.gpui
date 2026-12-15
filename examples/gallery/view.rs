@@ -106,12 +106,22 @@ impl Gallery {
     pub(crate) fn new(page: Page, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let menu_search = cx.new(|cx| {
             InputState::new(window, cx)
-                .placeholder("搜索组件或分类")
+                .placeholder("搜索演示或分类")
                 .clean_on_escape()
         });
         let window_handle = window.window_handle();
         let shortcut = navigation::search_shortcut(cx);
+        let mut height = window.viewport_size().height;
         let subscriptions = vec![
+            // 只有高度变化才重新定位，平时保留用户手动滚动的位置。
+            cx.observe_window_bounds(window, move |this, window, cx| {
+                let new_height = window.viewport_size().height;
+                if height != new_height {
+                    height = new_height;
+                    this.reveal_menu_selection(cx);
+                    cx.notify();
+                }
+            }),
             // 收起侧栏或窗口没有焦点控件时也能唤起搜索，已绑定的快捷键优先。
             cx.observe_keystrokes(move |this, event, window, cx| {
                 if window.window_handle() != window_handle
@@ -129,11 +139,19 @@ impl Gallery {
             cx.subscribe(
                 &menu_search,
                 |this, input, event: &InputEvent, cx| match event {
-                    InputEvent::Change => cx.notify(),
+                    InputEvent::Change => {
+                        if input.read(cx).value().trim().is_empty() {
+                            this.reveal_menu_selection(cx);
+                        } else {
+                            this.menu_scroll.scroll_to_item(0);
+                        }
+                        cx.notify();
+                    }
                     InputEvent::PressEnter { .. } => {
                         let query = input.read(cx).value();
                         if let Some(page) = navigation::first_match(&query) {
                             this.page = page;
+                            this.reveal_menu_selection(cx);
                             cx.notify();
                         }
                     }
@@ -142,7 +160,7 @@ impl Gallery {
             ),
         ];
 
-        let mut gallery = Self {
+        let gallery = Self {
             page,
             menu_focus: cx.focus_handle(),
             menu_expanded: true,
@@ -176,7 +194,7 @@ impl Gallery {
             loading: false,
             _subscriptions: subscriptions,
         };
-        gallery.expand_menu(cx);
+        gallery.reveal_menu_selection(cx);
         gallery
     }
 

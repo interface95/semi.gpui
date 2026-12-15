@@ -1,11 +1,11 @@
-use crate::view::test_support::{open_gallery, with_gallery};
+use crate::view::test_support::{click_page, open_gallery, with_gallery};
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
 use gpui_kit::{TestAppContext, VisualTestContext, point, px};
 
 #[gpui_kit::test]
 fn stepped_and_disabled_sliders_keep_independent_values(cx: &mut TestAppContext) {
     with_gallery(cx, 1280., 820., |window, cx| {
-        window.click("Slider", cx);
+        click_page(window, "Slider", cx);
         let step = window.find_by_label("步进滑块");
         let id = step.path().last().unwrap().clone();
         window.click_at(id, point(step.bounds().size.width * 0.79, px(12.)), cx);
@@ -23,7 +23,7 @@ fn stepped_and_disabled_sliders_keep_independent_values(cx: &mut TestAppContext)
 #[gpui_kit::test]
 fn progress_tracks_its_own_slider_across_pages(cx: &mut TestAppContext) {
     with_gallery(cx, 1280., 820., |window, cx| {
-        window.click("ProgressBar", cx);
+        click_page(window, "ProgressBar", cx);
         let slider = window.find_by_label("调节进度");
         window.click_at(
             slider.path().last().unwrap().clone(),
@@ -39,9 +39,9 @@ fn progress_tracks_its_own_slider_across_pages(cx: &mut TestAppContext) {
             assert_eq!(window.find(id).numeric_value(), Some(70.), "{id}");
         }
         assert_eq!(window.find("progress-loading").numeric_value(), None);
-        window.click("Slider", cx);
+        click_page(window, "Slider", cx);
         assert_eq!(window.find_by_label("音量").numeric_value(), Some(40.));
-        window.click("ProgressBar", cx);
+        click_page(window, "ProgressBar", cx);
         assert_eq!(window.find("progress-bar").numeric_value(), Some(70.));
     });
 }
@@ -53,7 +53,7 @@ fn range_reports_both_ends_to_screen_readers(cx: &mut TestAppContext) {
     screen.simulate_accessibility_activation();
     screen.update(|window, cx| {
         window.render_frame(cx);
-        window.click("Slider", cx);
+        click_page(window, "Slider", cx);
         assert!(
             window
                 .debug_a11y_tree_json()
@@ -79,7 +79,7 @@ fn range_reports_both_ends_to_screen_readers(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn vertical_and_range_sliders_move_the_intended_thumb(cx: &mut TestAppContext) {
     with_gallery(cx, 1080., 820., |window, cx| {
-        window.click("Slider", cx);
+        click_page(window, "Slider", cx);
         let vertical = window.find_by_label("垂直滑块 · 步进");
         let height = vertical.bounds().size.height;
         assert!(height > vertical.bounds().size.width);

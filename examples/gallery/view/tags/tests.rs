@@ -1,11 +1,11 @@
-use crate::view::test_support::with_gallery;
+use crate::view::test_support::{click_page, with_gallery};
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{Role, TestAppContext, px};
 
 #[gpui_kit::test]
 fn tag_removal_restoration_and_selection_are_independent(cx: &mut TestAppContext) {
     with_gallery(cx, 1280., 820., |window, cx| {
-        window.click("Tag", cx);
+        click_page(window, "Tag", cx);
         let first = ("tag-close", 0usize);
         let other = ("tag-close", 1usize);
         let filter = ("tag-filter", 1usize);
@@ -18,8 +18,8 @@ fn tag_removal_restoration_and_selection_are_independent(cx: &mut TestAppContext
         assert!(window.try_find(first).is_none());
         assert!(window.find(other).visible());
         window.click("toggle-mode", cx);
-        window.click("Button", cx);
-        window.click("Tag", cx);
+        click_page(window, "Button", cx);
+        click_page(window, "Tag", cx);
         assert!(window.try_find(first).is_none());
         assert_eq!(window.find(filter).checked(), Some(true));
         window.click("tag-restore", cx);
@@ -33,7 +33,7 @@ fn tag_removal_restoration_and_selection_are_independent(cx: &mut TestAppContext
 #[gpui_kit::test]
 fn tag_overflow_expands_and_collapses_in_a_narrow_window(cx: &mut TestAppContext) {
     with_gallery(cx, 760., 820., |window, cx| {
-        window.click("Tag", cx);
+        click_page(window, "Tag", cx);
         let end = ("tag-close", 5usize);
         assert!(window.try_find(end).is_none());
         window.click("tag-expand", cx);
@@ -47,7 +47,7 @@ fn tag_overflow_expands_and_collapses_in_a_narrow_window(cx: &mut TestAppContext
 #[gpui_kit::test]
 fn removing_all_tags_pulls_in_hidden_items_and_can_be_reset(cx: &mut TestAppContext) {
     with_gallery(cx, 1280., 820., |window, cx| {
-        window.click("Tag", cx);
+        click_page(window, "Tag", cx);
         for index in 0..6usize {
             let id = ("tag-close", index);
             assert!(window.find(id).visible());

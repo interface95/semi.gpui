@@ -1,77 +1,77 @@
 use super::view::{
     Page,
-    test_support::{open_gallery, open_page, with_gallery},
+    test_support::{click_page, open_gallery, open_page, with_gallery},
 };
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::test::{TestAppContextExt as _, TestQueryExt as _, TestWindowExt as _};
-use gpui_kit::{AppContext, ScrollDelta, TestAppContext, Window, point, px};
+use gpui_kit::{AppContext, ScrollDelta, TestAppContext, Window, point, px, size};
 use std::time::Duration;
 
 const MENU_PAGES: [&str; 64] = [
+    "Overview",
+    "AboutUs",
     "Palette",
+    "HighContrastTheme",
+    "Variables",
+    "Icon",
+    "ColorPicker",
+    "DataGrid",
+    "TextBlock",
+    "SelectableTextBlock",
+    "Border",
+    "PathIcon",
     "Button",
+    "HyperlinkButton",
     "CheckBox",
     "RadioButton",
     "ToggleSwitch",
     "TextBox",
-    "ComboBox",
-    "Slider",
-    "TabControl",
-    "Tag",
-    "Badge",
-    "Avatar",
-    "Alert",
-    "Notification",
-    "ProgressBar",
-    "NumericUpDown",
     "AutoCompleteBox",
+    "ComboBox",
     "ButtonSpinner",
-    "DataValidationErrors",
+    "NumericUpDown",
+    "Slider",
     "ManagedFileChooser",
-    "ColorPicker",
-    "TextBlock",
-    "SelectableTextBlock",
-    "HyperlinkButton",
-    "Label",
-    "PathIcon",
-    "Border",
-    "Expander",
-    "HeaderedContentControl",
-    "GridSplitter",
-    "SplitView",
-    "ScrollViewer",
-    "TabStrip",
-    "ContentPage",
-    "NavigationPage",
-    "TabbedPage",
-    "DrawerPage",
-    "CarouselPage",
-    "Carousel",
-    "PipsPager",
-    "RefreshContainer",
-    "TreeView",
-    "ListBox",
-    "CommandBar",
-    "Menu",
-    "Icon",
-    "Variables",
-    "HighContrastTheme",
-    "ThemeVariantScope",
-    "WindowCustomizationsPage",
-    "Overview",
-    "AboutUs",
-    "Dialog",
-    "Drawer",
-    "Popover",
-    "Tooltip",
-    "DropdownMenu",
-    "Flyout",
     "Calendar",
     "CalendarDatePicker",
     "DatePicker",
     "TimePicker",
+    "ContentPage",
+    "CarouselPage",
+    "DrawerPage",
+    "NavigationPage",
+    "TabbedPage",
+    "TabControl",
+    "TabStrip",
+    "TreeView",
+    "Carousel",
+    "PipsPager",
+    "Expander",
+    "Flyout",
+    "HeaderedContentControl",
+    "Label",
+    "ListBox",
+    "SplitView",
+    "Tooltip",
     "TableView",
-    "DataGrid",
+    "DataValidationErrors",
+    "Notification",
+    "ProgressBar",
+    "RefreshContainer",
+    "CommandBar",
+    "GridSplitter",
+    "Menu",
+    "ScrollViewer",
+    "ThemeVariantScope",
+    "WindowCustomizationsPage",
+    "Tag",
+    "Badge",
+    "Avatar",
+    "Alert",
+    "Dialog",
+    "Drawer",
+    "Popover",
+    "DropdownMenu",
 ];
 
 #[gpui_kit::test]
@@ -119,9 +119,15 @@ fn opens_on_button_with_four_themes_and_three_sizes(cx: &mut TestAppContext) {
 fn gallery_startup_accepts_exact_page_names_in_either_language() {
     for key in MENU_PAGES {
         let page = Page::from_key(&key.to_ascii_lowercase()).unwrap();
-        assert_eq!(page.title(true).as_ref(), key);
+        assert!(page.title(true).replace(' ', "").eq_ignore_ascii_case(key));
     }
-    assert!(Page::from_key(" 通知 ").unwrap() == Page::Notification);
+    assert_eq!(Page::from_key(" 通知 ").unwrap(), Page::Notification);
+    assert_eq!(
+        Page::from_key("可选文本").unwrap(),
+        Page::SelectableTextBlock
+    );
+    assert_eq!(Page::from_key("标签").unwrap(), Page::Tag);
+    assert_eq!(Page::from_key("标签文本").unwrap(), Page::Label);
     assert!(Page::from_key("输入").is_err());
     assert!(Page::from_key("").is_err());
 }
@@ -138,6 +144,121 @@ fn startup_reveals_the_requested_page_in_a_short_sidebar(cx: &mut TestAppContext
         assert!(window.find("notify-info").visible());
     })
     .unwrap();
+}
+
+#[gpui_kit::test]
+fn sidebar_matches_demo_insets_rows_and_footer(cx: &mut TestAppContext) {
+    let handle = open_page(cx, Page::Overview, 1280., 820.);
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+        let search = window.find("menu-search").bounds();
+        let first = window.find("Overview").bounds();
+        let next = window.find("AboutUs").bounds();
+        assert_eq!(first.left(), px(14.));
+        assert_eq!(first.right(), px(301.));
+        assert_eq!(first.size.height, px(36.));
+        assert_eq!(next.top(), first.bottom());
+        assert_eq!(search.left(), first.left() + px(2.));
+        assert_eq!(search.right(), first.right() - px(2.));
+        assert_eq!(search.size.height, px(32.));
+        assert_eq!(
+            window.find("Palette").bounds().top() - next.bottom(),
+            px(40.)
+        );
+        assert_eq!(window.find("AboutUs").label(), Some("关于我们 About Us"));
+        assert_eq!(
+            window.find("HighContrastTheme").label(),
+            Some("高对比度主题 HighContrastTheme")
+        );
+        let mut right = first.right();
+        for id in ["menu-settings", "toggle-mode", "github", "docs"] {
+            let tool = window.find(id).bounds();
+            assert_eq!(tool.right(), right);
+            assert_eq!(tool.size.width, px(36.));
+            assert_eq!(tool.center().y, px(788.));
+            right = tool.left();
+        }
+    })
+    .unwrap();
+}
+
+#[gpui_kit::test]
+fn resizing_reveals_the_active_page_in_both_sidebar_modes(cx: &mut TestAppContext) {
+    for (page, collapsed) in [
+        (Page::Button, false),
+        (Page::AboutUs, false),
+        (Page::TableView, false),
+        (Page::Tooltip, true),
+        (Page::ComboBox, true),
+    ] {
+        let handle = open_page(cx, page, 1280., 820.);
+        cx.update_window(handle.into(), |_, window, cx| {
+            window.render_frame(cx);
+            if collapsed {
+                window.click("menu-toggle", cx);
+            }
+        })
+        .unwrap();
+        for (width, height) in [(760., 520.), (1280., 820.)] {
+            cx.simulate_window_resize(handle.into(), size(px(width), px(height)));
+            cx.run_until_parked();
+            cx.update_window(handle.into(), |_, window, cx| {
+                window.render_frame(cx);
+                let item = window.find(page.details().1);
+                let search = if collapsed {
+                    "menu-search-button"
+                } else {
+                    "menu-search"
+                };
+                assert_eq!(window.find("menu-toggle").expanded(), Some(!collapsed));
+                assert_eq!(item.selected(), Some(true));
+                assert!(
+                    item.visible(),
+                    "{page:?} at {:?} after resize to {width}×{height}",
+                    item.bounds()
+                );
+                assert!(item.bounds().top() >= window.find(search).bounds().bottom());
+                assert!(item.bounds().bottom() <= window.find("docs").bounds().top());
+            })
+            .unwrap();
+        }
+    }
+}
+
+#[gpui_kit::test]
+fn clearing_sidebar_search_reveals_selected_row_in_tall_sections(cx: &mut TestAppContext) {
+    let handle = open_gallery(cx, 760., 520.);
+    for key in ["TableView", "DataGrid", "DropdownMenu", "Overview"] {
+        cx.update_window(handle.into(), |_, window, cx| {
+            window.render_frame(cx);
+            window.click("menu-search", cx);
+            window.input(key, cx);
+            window.press("enter", cx);
+        })
+        .unwrap();
+        cx.run_until_parked();
+        cx.update_window(handle.into(), |_, window, cx| {
+            window.press("escape", cx);
+        })
+        .unwrap();
+        cx.run_until_parked();
+        cx.update_window(handle.into(), |_, window, cx| {
+            window.render_frame(cx);
+            assert_eq!(window.find("menu-search").value(), Some(""));
+            let item = window.find(key);
+            assert_eq!(item.selected(), Some(true), "{key}");
+            assert!(item.visible(), "{key} at {:?}", item.bounds());
+            assert!(
+                item.bounds().top() >= window.find("menu-search").bounds().bottom(),
+                "{key}"
+            );
+            assert!(
+                item.bounds().bottom() <= window.find("docs").bounds().top(),
+                "{key}"
+            );
+        })
+        .unwrap();
+    }
 }
 
 #[gpui_kit::test]
@@ -192,6 +313,7 @@ fn navigation_repaints_from_the_active_sidebar_colors(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn standard_window_scrolls_all_sidebar_items_above_the_footer(cx: &mut TestAppContext) {
     with_gallery(cx, 1280., 820., |window, cx| {
+        window.scroll("Button", ScrollDelta::Pixels(point(px(0.), px(5000.))), cx);
         let mut previous_bottom = window.find("menu-search").bounds().bottom() + px(4.);
         let limit = window.find("menu-settings").bounds().top() - px(4.);
         for (index, name) in MENU_PAGES.into_iter().enumerate() {
@@ -214,21 +336,19 @@ fn standard_window_scrolls_all_sidebar_items_above_the_footer(cx: &mut TestAppCo
                 bounds.bottom()
             );
             assert!(item.visible(), "{name}");
-            assert!(
-                item.label().is_some_and(|label| label.contains(name)),
-                "{name}"
-            );
+            let title = Page::from_key(name).unwrap().title(false);
+            assert_eq!(item.label(), Some(title.as_ref()), "{name}");
             assert_eq!(item.selected(), Some(name == "Button"), "{name}");
             previous_bottom = bounds.bottom();
         }
-        assert!(window.find("Button").bounds().size.width < px(270.));
+        assert_eq!(window.find("Button").bounds().size.width, px(287.));
     });
 }
 
 #[gpui_kit::test]
 fn search_temporarily_reveals_collapsed_menu_items(cx: &mut TestAppContext) {
     with_gallery(cx, 1280., 820., |window, cx| {
-        let section = ("menu-section", 1usize);
+        let section = ("menu-section", 4usize);
         assert_eq!(window.find(section).expanded(), Some(true));
         window.click(section, cx);
         assert_eq!(window.find(section).expanded(), Some(false));
@@ -298,13 +418,13 @@ fn narrow_layout_wraps_and_can_collapse_the_menu(cx: &mut TestAppContext) {
         let last = window.find(("Light", 6usize)).bounds();
         assert!(last.top() > first.top());
         assert!(last.right() < px(760.));
-        let tabs = window.find("TabControl");
-        let limit = window.find("menu-settings").bounds().top() - px(8.);
-        assert!(tabs.visible());
+        let switches = window.find("ToggleSwitch");
+        let limit = window.find("menu-settings").bounds().top() - px(6.);
+        assert!(switches.visible());
         assert!(
-            tabs.bounds().bottom() <= limit,
-            "TabControl bottom {:?} exceeds {limit:?}",
-            tabs.bounds().bottom()
+            switches.bounds().bottom() <= limit,
+            "ToggleSwitch bottom {:?} exceeds {limit:?}",
+            switches.bounds().bottom()
         );
         window.click("menu-toggle", cx);
         assert!(window.try_find("menu-search").is_none());
@@ -326,7 +446,7 @@ fn icon_rail_keeps_all_pages_accessible_and_selectable(cx: &mut TestAppContext) 
         let toggle = window.find("menu-toggle");
         assert_eq!(toggle.expanded(), Some(false));
         assert!(window.try_find("menu-search").is_none());
-        assert!(window.try_find(("menu-section", 1usize)).is_none());
+        assert!(window.try_find(("menu-section", 4usize)).is_none());
         let mut bottom = window.find("menu-search-button").bounds().bottom();
         let limit = window.find("docs").bounds().top();
         for (index, (name, full)) in MENU_PAGES.into_iter().zip(labels).enumerate() {
@@ -359,7 +479,7 @@ fn icon_rail_keeps_all_pages_accessible_and_selectable(cx: &mut TestAppContext) 
         }
 
         window.scroll(
-            "DataGrid",
+            "DropdownMenu",
             ScrollDelta::Pixels(point(px(0.), px(5000.))),
             cx,
         );
@@ -376,7 +496,7 @@ fn icon_rail_keeps_all_pages_accessible_and_selectable(cx: &mut TestAppContext) 
 #[gpui_kit::test]
 fn icon_rail_bypasses_filters_and_restores_them_on_search(cx: &mut TestAppContext) {
     with_gallery(cx, 1280., 820., |window, cx| {
-        let section = ("menu-section", 1usize);
+        let section = ("menu-section", 4usize);
         window.click(section, cx);
         window.click("menu-search", cx);
         window.input("slider", cx);
@@ -384,13 +504,13 @@ fn icon_rail_bypasses_filters_and_restores_them_on_search(cx: &mut TestAppContex
 
         window.click("menu-toggle", cx);
         assert!(window.find("Button").visible());
-        assert!(window.find("Avatar").visible());
+        assert!(window.find("HighContrastTheme").visible());
         window.click("menu-search-button", cx);
 
         let search = window.find("menu-search");
         assert_eq!(search.focused(), Some(true));
         assert_eq!(search.value(), Some("slider"));
-        assert!(window.try_find("Avatar").is_none());
+        assert!(window.try_find("HighContrastTheme").is_none());
         window.press("escape", cx);
         assert_eq!(window.find(section).expanded(), Some(false));
     });
@@ -408,15 +528,15 @@ fn short_icon_rail_scrolls_between_fixed_search_and_tools(cx: &mut TestAppContex
         assert_eq!(window.find("menu-search-button").bounds(), search);
         assert_eq!(window.find("docs").bounds(), footer);
         assert_eq!(window.find(("Light", 0usize)).bounds(), content);
-        assert!(window.find("DataGrid").bounds().bottom() <= footer.top());
-        window.click("DataGrid", cx);
+        assert!(window.find("DropdownMenu").bounds().bottom() <= footer.top());
+        window.click("DropdownMenu", cx);
         window.click("toggle-mode", cx);
         assert!(cx.theme().is_dark());
-        assert_eq!(window.find("DataGrid").selected(), Some(true));
+        assert_eq!(window.find("DropdownMenu").selected(), Some(true));
         assert_eq!(window.find("menu-toggle").expanded(), Some(false));
 
         window.click("menu-toggle", cx);
-        let selected = window.find("DataGrid");
+        let selected = window.find("DropdownMenu");
         assert_eq!(selected.selected(), Some(true));
         assert!(selected.visible());
         assert!(selected.bounds().top() >= window.find("menu-search").bounds().bottom());
@@ -557,14 +677,14 @@ fn menu_scroll_does_not_displace_footer_or_content(cx: &mut TestAppContext) {
         assert_eq!(window.find("menu-search").bounds(), title);
         assert_eq!(window.find(("Solid", 0usize)).bounds(), button);
         assert!(!window.find("Button").visible());
-        window.click("DataGrid", cx);
-        assert_eq!(window.find("DataGrid").selected(), Some(true));
+        window.click("DropdownMenu", cx);
+        assert_eq!(window.find("DropdownMenu").selected(), Some(true));
         window.click("toggle-mode", cx);
         assert!(cx.theme().is_dark());
-        assert_eq!(window.find("DataGrid").selected(), Some(true));
+        assert_eq!(window.find("DropdownMenu").selected(), Some(true));
 
         window.click("menu-toggle", cx);
-        let selected = window.find("DataGrid");
+        let selected = window.find("DropdownMenu");
         assert_eq!(selected.selected(), Some(true));
         assert!(selected.visible());
         assert!(selected.bounds().top() >= window.find("menu-search-button").bounds().bottom());
@@ -604,7 +724,7 @@ async fn theme_picker_preserves_rail_page_and_toggles_within_each_pair(cx: &mut 
         window.render_frame(cx);
         assert_eq!(window.find("theme-picker").label(), Some("Semi Light"));
         window.click("menu-toggle", cx);
-        window.click("CheckBox", cx);
+        click_page(window, "CheckBox", cx);
         window.click("agreed", cx);
     })
     .unwrap();
@@ -682,7 +802,7 @@ fn sidebar_search_uses_a_distinct_fill_and_preserves_hover(cx: &mut TestAppConte
 #[gpui_kit::test]
 fn input_variants_keep_their_own_values_and_password_visibility(cx: &mut TestAppContext) {
     with_gallery(cx, 1280., 820., |window, cx| {
-        window.click("TextBox", cx);
+        click_page(window, "TextBox", cx);
         let disabled = window.find("text-disabled");
         assert_eq!(disabled.value(), Some("不可编辑"));
         window.click("text-disabled", cx);
@@ -704,8 +824,8 @@ fn input_variants_keep_their_own_values_and_password_visibility(cx: &mut TestApp
             Some(toggle_label.as_str())
         );
         window.click("toggle-mode", cx);
-        window.click("ComboBox", cx);
-        window.click("TextBox", cx);
+        click_page(window, "ComboBox", cx);
+        click_page(window, "TextBox", cx);
         assert_eq!(window.find("text-domain").value(), Some("example"));
         assert_eq!(window.find("text-name").value().unwrap_or_default(), "");
     });
@@ -716,7 +836,7 @@ fn combo_variants_keep_their_selection_and_disabled_state(cx: &mut TestAppContex
     let handle = open_gallery(cx, 1280., 820.);
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);
-        window.click("ComboBox", cx);
+        click_page(window, "ComboBox", cx);
         assert_eq!(window.find("combo-clear").value(), Some("Rust"));
         assert_eq!(window.find("combo-disabled").disabled(), Some(true));
         window.click("combo-disabled", cx);
@@ -735,8 +855,8 @@ fn combo_variants_keep_their_selection_and_disabled_state(cx: &mut TestAppContex
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);
         assert_eq!(window.find("combo-clear").value(), Some("TypeScript"));
-        window.click("Button", cx);
-        window.click("ComboBox", cx);
+        click_page(window, "Button", cx);
+        click_page(window, "ComboBox", cx);
         assert_eq!(window.find("combo-clear").value(), Some("TypeScript"));
     })
     .unwrap();
@@ -749,7 +869,7 @@ async fn searchable_combo_filters_and_clears_without_resetting_other_fields(
     let handle = open_gallery(cx, 1280., 820.);
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);
-        window.click("ComboBox", cx);
+        click_page(window, "ComboBox", cx);
         window.click("combo-search", cx);
     })
     .unwrap();
@@ -783,7 +903,7 @@ async fn searchable_combo_filters_and_clears_without_resetting_other_fields(
 #[gpui_kit::test]
 fn tab_styles_preserve_selection_and_skip_disabled_items(cx: &mut TestAppContext) {
     with_gallery(cx, 1280., 820., |window, cx| {
-        window.click("TabControl", cx);
+        click_page(window, "TabControl", cx);
         for bar in ["tabs-line", "tabs-card", "tabs-button"] {
             let mut tabs = window.within(bar);
             let disabled = tabs.find_by_label("无效");

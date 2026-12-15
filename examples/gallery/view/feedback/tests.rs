@@ -1,4 +1,4 @@
-use crate::view::test_support::{open_gallery, with_gallery};
+use crate::view::test_support::{click_page, open_gallery, with_gallery};
 use gpui_kit::component::{ActiveTheme as _, WindowExt as _};
 use gpui_kit::test::{TestAppContextExt as _, TestWindowExt as _};
 use gpui_kit::{Role, TestAppContext, VisualTestContext, px};
@@ -7,14 +7,14 @@ use std::time::Duration;
 #[gpui_kit::test]
 fn alert_close_restore_and_undo_are_independent(cx: &mut TestAppContext) {
     with_gallery(cx, 1280., 820., |window, cx| {
-        window.click("Alert", cx);
+        click_page(window, "Alert", cx);
         window.click("close", cx);
         assert!(window.try_find("close").is_none());
         window.click("alert-undo", cx);
         assert!(window.try_find("alert-undo").is_none());
         window.click("toggle-mode", cx);
-        window.click("Button", cx);
-        window.click("Alert", cx);
+        click_page(window, "Button", cx);
+        click_page(window, "Alert", cx);
         window.click("alert-restore", cx);
         assert!(window.find("close").visible());
         window.click("alert-remove", cx);
@@ -55,7 +55,7 @@ async fn notifications_use_the_selected_corner_and_can_be_cleared(cx: &mut TestA
     screen.simulate_accessibility_activation();
     screen.update(|window, cx| {
         window.render_frame(cx);
-        window.click("Notification", cx);
+        click_page(window, "Notification", cx);
         window.click(("notify-position", 3usize), cx);
         window.click("notify-autohide", cx);
         window.click("notify-light-warning", cx);
@@ -110,7 +110,7 @@ async fn sample_notifications_expire_and_do_not_clear_unrelated_messages(cx: &mu
     let mut screen = VisualTestContext::from_window(handle.into(), cx);
     screen.update(|window, cx| {
         window.render_frame(cx);
-        window.click("Notification", cx);
+        click_page(window, "Notification", cx);
         window.click("notify-info", cx);
         assert_eq!(window.notifications(cx).len(), 1);
         window.hover("notify-clear", cx);

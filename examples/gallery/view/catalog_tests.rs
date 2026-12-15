@@ -148,11 +148,11 @@ fn sidebar_uses_one_page_tab_stop_and_arrows_skip_hidden_pages(cx: &mut TestAppC
         w.press("down", cx);
         assert_eq!(w.find("RadioButton").selected(), Some(true));
         w.press("end", cx);
-        assert!(w.find("DataGrid").visible());
-        assert_eq!(w.find("DataGrid").selected(), Some(true));
+        assert!(w.find("DropdownMenu").visible());
+        assert_eq!(w.find("DropdownMenu").selected(), Some(true));
         w.press("home", cx);
-        assert!(w.find("Palette").visible());
-        assert_eq!(w.find("Palette").selected(), Some(true));
+        assert!(w.find("Overview").visible());
+        assert_eq!(w.find("Overview").selected(), Some(true));
         w.click("menu-search", cx);
         w.input("calendar", cx);
         w.click("Calendar", cx);

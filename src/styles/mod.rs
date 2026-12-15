@@ -2,7 +2,7 @@
 
 use gpui_kit::{FontWeight, Pixels, px};
 
-/// 操作按钮、选中项和分组标题的字重。
+/// 操作按钮和选中项的字重。
 pub const EMPHASIS: FontWeight = FontWeight::SEMIBOLD;
 
 /// 分组列表和侧栏的布局密度。由宿主根据可用空间选择，文字和图标保持原尺寸。
@@ -16,15 +16,15 @@ pub enum Density {
 impl Density {
     pub fn row_height(self) -> Pixels {
         match self {
-            Self::Compact => px(30.),
-            Self::Regular => px(32.),
+            Self::Compact => px(32.),
+            Self::Regular => px(36.),
         }
     }
 
     pub fn section_gap(self) -> Pixels {
         match self {
-            Self::Compact => px(4.),
-            Self::Regular => px(8.),
+            Self::Compact => px(8.),
+            Self::Regular => px(10.),
         }
     }
 }

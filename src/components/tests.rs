@@ -106,8 +106,8 @@ fn controls_use_the_hosts_current_colors_without_gallery_state(cx: &mut TestAppC
 
 #[test]
 fn compact_layout_reduces_only_row_height_and_spacing() {
-    assert_eq!(Density::Regular.row_height(), px(32.));
-    assert_eq!(Density::Compact.row_height(), px(30.));
-    assert_eq!(Density::Regular.section_gap(), px(8.));
-    assert_eq!(Density::Compact.section_gap(), px(4.));
+    assert_eq!(Density::Regular.row_height(), px(36.));
+    assert_eq!(Density::Compact.row_height(), px(32.));
+    assert_eq!(Density::Regular.section_gap(), px(10.));
+    assert_eq!(Density::Compact.section_gap(), px(8.));
 }

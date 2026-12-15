@@ -1,11 +1,11 @@
-use crate::view::test_support::with_gallery;
+use crate::view::test_support::{click_page, with_gallery};
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{Role, TestAppContext, px, size};
 
 #[gpui_kit::test]
 fn badge_counter_can_cross_the_limit_and_reset(cx: &mut TestAppContext) {
     with_gallery(cx, 1280., 820., |window, cx| {
-        window.click("Badge", cx);
+        click_page(window, "Badge", cx);
         assert_eq!(window.find("badge-live").value(), Some("99"));
         window.click("badge-add", cx);
         assert_eq!(window.find("badge-live").value(), Some("99+"));
@@ -28,7 +28,7 @@ fn badge_counter_can_cross_the_limit_and_reset(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn status_dots_touch_the_avatar_and_expansion_is_keyboard_accessible(cx: &mut TestAppContext) {
     with_gallery(cx, 1280., 820., |window, cx| {
-        window.click("Avatar", cx);
+        click_page(window, "Avatar", cx);
         for i in 0..8usize {
             let avatar = window.find(("status", i)).bounds();
             let dot = window.find(("presence", i)).bounds();
@@ -52,7 +52,7 @@ fn status_dots_touch_the_avatar_and_expansion_is_keyboard_accessible(cx: &mut Te
 #[gpui_kit::test]
 fn avatars_keep_dimensions_and_group_expansion_across_pages(cx: &mut TestAppContext) {
     with_gallery(cx, 1280., 820., |window, cx| {
-        window.click("Avatar", cx);
+        click_page(window, "Avatar", cx);
         for width in [20usize, 24, 32, 40, 48, 72, 128] {
             let avatar = window.find(("avatar-size", width));
             let value = px(width as f32);
@@ -67,8 +67,8 @@ fn avatars_keep_dimensions_and_group_expansion_across_pages(cx: &mut TestAppCont
         window.click("avatar-expand", cx);
         assert!(window.try_find("avatar-more").is_none());
         assert!(window.find(("member", 5usize)).visible());
-        window.click("Badge", cx);
-        window.click("Avatar", cx);
+        click_page(window, "Badge", cx);
+        click_page(window, "Avatar", cx);
         assert!(window.find(("member", 5usize)).visible());
         window.click("avatar-expand", cx);
         assert!(window.try_find(("member", 5usize)).is_none());
@@ -79,12 +79,12 @@ fn avatars_keep_dimensions_and_group_expansion_across_pages(cx: &mut TestAppCont
 fn identity_controls_fit_the_minimum_window(cx: &mut TestAppContext) {
     with_gallery(cx, 760., 520., |window, cx| {
         window.click("menu-search", cx);
-        window.input("展示", cx);
+        window.input("GPUI 扩展", cx);
         window.click("Badge", cx);
         for id in ["badge-live", "badge-clear", "badge-zero"] {
             assert!(window.find(id).bounds().right() < px(760.));
         }
-        window.click("Avatar", cx);
+        click_page(window, "Avatar", cx);
         for width in [20usize, 24, 32, 40, 48, 72, 128] {
             let avatar = window.find(("avatar-size", width));
             assert!(avatar.bounds().right() < px(760.));

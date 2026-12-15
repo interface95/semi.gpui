@@ -9,27 +9,39 @@ use gpui_kit::component::{
     input::Input,
     kbd::Kbd,
     menu::{DropdownMenu as _, PopupMenuItem},
-    scroll::ScrollableElement as _,
+    scroll::{Scrollbar, ScrollbarAxis},
     v_flex,
 };
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use gpui_semi::{
-    Filled, NavigationItem,
+    Filled, NavigationItem, SemiIcon,
     styles::{Density, EMPHASIS},
 };
+use std::rc::Rc;
+
+const MENU_INSET: Pixels = px(6.);
+const ROW_PADDING: Pixels = px(12.);
+const LABEL_SIZE: Pixels = px(14.);
 
 // 每个条目同时生成路由、双语名称和窄栏图标，目录顺序与两种侧栏一致。
 macro_rules! catalog {
-    ($(($section:literal, $english:literal) => [$( $page:ident : $label:literal, $icon:ident; )+])+) => {
+    ($(($section:literal, $english:literal) => [$( $page:ident : $label:literal, $icon:ident $(, $alias:literal)?; )+])+) => {
         #[derive(Clone, Copy, PartialEq, Eq, Debug)]
         #[expect(clippy::enum_variant_names, reason = "保留上游 ContentPage、DrawerPage 等公开名称作为启动参数")]
         pub(crate) enum Page { $($( $page, )+)+ }
 
         impl Page {
-            pub(super) fn details(self) -> (&'static str, &'static str, IconName) {
+            pub(crate) fn details(self) -> (&'static str, &'static str, IconName) {
                 match self {
                     $($( Self::$page => ($label, stringify!($page), IconName::$icon), )+)+
+                }
+            }
+
+            // 改名后仍可用原来的中文名称搜索或通过 --page 打开。
+            fn matches_name(self, name: &str) -> bool {
+                match self {
+                    $($( Self::$page => matches!(name, $label $(| $alias)?), )+)+
                 }
             }
         }
@@ -40,104 +52,95 @@ macro_rules! catalog {
     };
 }
 
+// 前 11 组与 Semi.Avalonia Demo 同序，额外示例集中在末尾。
 catalog! {
+    ("概览", "Overview") => [
+        Overview: "概览", LayoutDashboard;
+        AboutUs: "关于我们", Info, "关于";
+    ]
     ("资源浏览器", "Resource Browser") => [
         Palette: "调色板", Palette;
+        HighContrastTheme: "高对比度主题", Contrast, "高对比度";
+        Variables: "变量", Variable, "主题变量";
+        Icon: "图标", Shapes, "图标库";
+    ]
+    ("独立包", "Separate Pack") => [
+        ColorPicker: "颜色选择器", Pipette;
+        DataGrid: "数据表格", Table;
+    ]
+    ("基础", "Basic") => [
+        TextBlock: "文本块", Type, "文本";
+        SelectableTextBlock: "可选择文本块", ScanText, "可选文本";
+        Border: "边框", SquareDashed, "边框容器";
+        PathIcon: "路径图标", PenTool;
     ]
     ("按钮", "Button") => [
         Button: "按钮", MousePointerClick;
+        HyperlinkButton: "超链接按钮", Link;
         CheckBox: "复选框", SquareCheck;
         RadioButton: "单选按钮", CircleDot;
         ToggleSwitch: "切换开关", ToggleRight;
     ]
     ("输入", "Input") => [
         TextBox: "文本框", TextCursorInput;
+        AutoCompleteBox: "自动完成框", TextSearch, "自动补全";
         ComboBox: "组合框", SquareChevronDown;
+        ButtonSpinner: "按钮微调器", ChevronsUpDown, "内容步进";
+        NumericUpDown: "数字上下调节", ListOrdered, "数字输入";
         Slider: "滑块", SlidersHorizontal;
+        ManagedFileChooser: "托管文件选择器", FolderOpen, "文件选择";
     ]
-    ("导航", "Navigation") => [
-        TabControl: "选项卡控件", PanelTop;
-    ]
-    ("展示", "Display") => [
-        Tag: "标签", Tag;
-        Badge: "徽章", BadgeCheck;
-        Avatar: "头像", CircleUserRound;
-    ]
-    ("反馈", "Feedback") => [
-        Alert: "提示", CircleAlert;
-        Notification: "通知", Bell;
-        ProgressBar: "进度条", LoaderCircle;
-    ]
-    ("表单", "Form") => [
-        NumericUpDown: "数字输入", ListOrdered;
-        AutoCompleteBox: "自动补全", TextSearch;
-        ButtonSpinner: "内容步进", ChevronsUpDown;
-        DataValidationErrors: "表单校验", ShieldAlert;
-        ManagedFileChooser: "文件选择", FolderOpen;
-        ColorPicker: "颜色选择器", Pipette;
-    ]
-    ("文本与图标", "Typography") => [
-        TextBlock: "文本", Type;
-        SelectableTextBlock: "可选文本", ScanText;
-        HyperlinkButton: "超链接按钮", Link;
-        Label: "标签文本", Captions;
-        PathIcon: "路径图标", PenTool;
-        Border: "边框容器", SquareDashed;
-    ]
-    ("布局", "Layout") => [
-        Expander: "折叠面板", PanelTopOpen;
-        HeaderedContentControl: "标题容器", PanelTopDashed;
-        GridSplitter: "分隔条", Columns2;
-        SplitView: "分栏", PanelLeft;
-        ScrollViewer: "滚动容器", ScrollText;
-        TabStrip: "标签栏", GalleryHorizontal;
-    ]
-    ("页面容器", "Pages") => [
-        ContentPage: "内容页面", FileText;
-        NavigationPage: "导航页面", Route;
-        TabbedPage: "标签页面", PanelsTopLeft;
-        DrawerPage: "抽屉布局", PanelRightOpen;
-        CarouselPage: "轮播页面", GalleryVerticalEnd;
-    ]
-    ("内容浏览", "Browsing") => [
-        Carousel: "轮播", GalleryHorizontalEnd;
-        PipsPager: "圆点分页", Ellipsis;
-        RefreshContainer: "下拉刷新", RefreshCw;
-        TreeView: "树形视图", ListTree;
-        ListBox: "列表选择", List;
-    ]
-    ("命令", "Commands") => [
-        CommandBar: "命令栏", Command;
-        Menu: "菜单", Menu;
-    ]
-    ("主题资源", "Theme resources") => [
-        Icon: "图标库", Shapes;
-        Variables: "主题变量", Variable;
-        HighContrastTheme: "高对比度", Contrast;
-        ThemeVariantScope: "局部主题", Blend;
-        WindowCustomizationsPage: "窗口定制", AppWindowMac;
-    ]
-    ("项目", "Project") => [
-        Overview: "概览", LayoutDashboard;
-        AboutUs: "关于", Info;
-    ]
-    ("弹层", "Overlays") => [
-        Dialog: "对话框", AppWindow;
-        Drawer: "抽屉", PanelRight;
-        Popover: "气泡卡片", MessageSquare;
-        Tooltip: "文字提示", MessageCircle;
-        DropdownMenu: "下拉菜单", SquareMenu;
-        Flyout: "浮出面板", PanelBottomOpen;
-    ]
-    ("日期与时间", "Date & Time") => [
-        Calendar: "内嵌日历", Calendar;
-        CalendarDatePicker: "日历输入", CalendarRange;
+    ("日期/时间", "Date/Time") => [
+        Calendar: "日历", Calendar, "内嵌日历";
+        CalendarDatePicker: "日历日期选择器", CalendarRange, "日历输入";
         DatePicker: "日期选择器", CalendarDays;
         TimePicker: "时间选择器", Clock;
     ]
-    ("数据", "Data") => [
-        TableView: "轻量表格", TableProperties;
-        DataGrid: "数据表格", Table;
+    ("导航", "Navigation") => [
+        ContentPage: "内容页", FileText, "内容页面";
+        CarouselPage: "轮播页", GalleryVerticalEnd, "轮播页面";
+        DrawerPage: "抽屉页", PanelRightOpen, "抽屉布局";
+        NavigationPage: "导航页", Route, "导航页面";
+        TabbedPage: "选项卡页", PanelsTopLeft, "标签页面";
+        TabControl: "选项卡控件", PanelTop;
+        TabStrip: "选项卡条", GalleryHorizontal, "标签栏";
+        TreeView: "树形视图", ListTree;
+    ]
+    ("展示", "Show") => [
+        Carousel: "轮播", GalleryHorizontalEnd;
+        PipsPager: "页码器", Ellipsis, "圆点分页";
+        Expander: "展开器", PanelTopOpen, "折叠面板";
+        Flyout: "弹出层", PanelBottomOpen, "浮出面板";
+        HeaderedContentControl: "标题内容控件", PanelTopDashed, "标题容器";
+        Label: "标签文本", Captions;
+        ListBox: "列表框", List, "列表选择";
+        SplitView: "分割视图", PanelLeft, "分栏";
+        Tooltip: "工具提示", MessageCircle, "文字提示";
+        TableView: "表格视图", TableProperties, "轻量表格";
+    ]
+    ("反馈", "Feedback") => [
+        DataValidationErrors: "数据验证错误", ShieldAlert, "表单校验";
+        Notification: "通知", Bell;
+        ProgressBar: "进度条", LoaderCircle;
+        RefreshContainer: "刷新容器", RefreshCw, "下拉刷新";
+    ]
+    ("其他", "Other") => [
+        CommandBar: "命令栏", Command;
+        GridSplitter: "网格分割器", Columns2, "分隔条";
+        Menu: "菜单", Menu;
+        ScrollViewer: "滚动视图", ScrollText, "滚动容器";
+        ThemeVariantScope: "主题变体范围", Blend, "局部主题";
+        WindowCustomizationsPage: "窗口自定义页", AppWindowMac, "窗口定制";
+    ]
+    ("GPUI 扩展", "GPUI Extensions") => [
+        Tag: "标签", Tag;
+        Badge: "徽章", BadgeCheck;
+        Avatar: "头像", CircleUserRound;
+        Alert: "提示", CircleAlert;
+        Dialog: "对话框", AppWindow;
+        Drawer: "抽屉", PanelRight;
+        Popover: "气泡卡片", MessageSquare;
+        DropdownMenu: "下拉菜单", SquareMenu;
     ]
 }
 
@@ -148,10 +151,7 @@ impl Page {
         SECTIONS
             .iter()
             .flat_map(|(_, _, pages)| pages.iter().copied())
-            .find(|page| {
-                let (name, english, _) = page.details();
-                name == key || english.eq_ignore_ascii_case(&key)
-            })
+            .find(|page| page.matches_name(&key) || page.details().1.eq_ignore_ascii_case(&key))
             .ok_or_else(|| {
                 std::io::Error::new(
                     std::io::ErrorKind::InvalidInput,
@@ -162,9 +162,17 @@ impl Page {
 
     pub(crate) fn title(self, english: bool) -> SharedString {
         let (name, key, _) = self.details();
+        // 显示名称沿用 Demo 的拼写，路由名仍保持稳定。
+        let key = match self {
+            Self::AboutUs => "About Us",
+            Self::Tooltip => "ToolTip",
+            _ => key,
+        };
         if english {
             return key.into();
         }
+        // Label 和 Tag 都显示为「标签」，保留原启动参数「标签文本」和「标签」来区分。
+        let name = if self == Self::Label { "标签" } else { name };
         format!("{name} {key}").into()
     }
 }
@@ -191,11 +199,17 @@ fn filtered_sections(
         .iter()
         .enumerate()
         .filter_map(move |(index, &(name, key, pages))| {
-            let show_all = name.contains(&query) || normalized(key).contains(&query);
+            let show_all = query.is_empty()
+                || normalized(name).contains(&query)
+                || normalized(key).contains(&query);
             let items: Vec<_> = pages
                 .iter()
                 .copied()
-                .filter(|page| show_all || normalized(&page.title(false)).contains(&query))
+                .filter(|page| {
+                    show_all
+                        || page.matches_name(&query)
+                        || normalized(&page.title(false)).contains(&query)
+                })
                 .collect();
             (!items.is_empty()).then_some((index, if english { key } else { name }, items))
         })
@@ -223,6 +237,23 @@ fn icon_pages() -> impl Iterator<Item = (Page, bool)> {
                 .enumerate()
                 .map(move |(index, &page)| (page, group > 0 && index == 0))
         })
+}
+
+// 保留键盘焦点自动滚入视口的行为，滚动条只占选中行右侧的留白。
+fn menu_list(content: impl IntoElement, handle: &ScrollHandle) -> Div {
+    let list = div().relative().flex_1().min_h_0().child(content);
+    Scrollbar::bind_scroll_parent(list, Rc::new(handle.clone()), ScrollbarAxis::Vertical).child(
+        Scrollbar::vertical(handle).styles(|styles| {
+            styles
+                .track(|track| {
+                    track
+                        .width(px(8.))
+                        .bg(transparent_black())
+                        .border_color(transparent_black())
+                })
+                .thumb(|thumb| thumb.width(px(4.)).inset(px(1.)))
+        }),
+    )
 }
 
 impl Gallery {
@@ -259,17 +290,24 @@ impl Gallery {
             _ => pages.len() - 1,
         };
         self.page = pages[index];
-        if self.menu_expanded {
-            self.expand_menu(cx);
-        } else {
-            self.icon_scroll.scroll_to_item(index);
-        }
+        self.reveal_menu_selection(cx);
         cx.stop_propagation();
         cx.notify();
     }
 
     pub(super) fn expand_menu(&mut self, cx: &App) {
         self.menu_expanded = true;
+        self.reveal_menu_selection(cx);
+    }
+
+    pub(super) fn reveal_menu_selection(&self, cx: &App) {
+        if !self.menu_expanded {
+            if let Some(index) = icon_pages().position(|(page, _)| page == self.page) {
+                self.icon_scroll.scroll_to_item(index);
+            }
+            return;
+        }
+
         // 完整菜单按分组滚动。保留原来的过滤和折叠状态，只定位可见的分组。
         let query = self.menu_search.read(cx).value();
         if let Some(index) = filtered_sections(&query, self.english_menu)
@@ -294,14 +332,8 @@ impl Gallery {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.menu_expanded {
-            self.menu_expanded = false;
-            if let Some(index) = icon_pages().position(|(page, _)| page == self.page) {
-                self.icon_scroll.scroll_to_item(index);
-            }
-        } else {
-            self.expand_menu(cx);
-        }
+        self.menu_expanded = !self.menu_expanded;
+        self.reveal_menu_selection(cx);
         window.blur(cx);
         cx.notify();
     }
@@ -311,12 +343,15 @@ impl Gallery {
             return self.icon_menu(cx);
         }
 
-        // 窗口较矮时只收紧行高和组间距，文字和图标大小保持不变。
-        let density = if window.viewport_size().height < px(812.) {
+        // 最小窗口也能完整显示最长的「展示」组，键盘按分组滚动时不会裁掉末项。
+        let density = if window.viewport_size().height < px(560.) {
             Density::Compact
         } else {
             Density::Regular
         };
+        let width = (window.viewport_size().width * 0.28).clamp(px(216.), px(300.));
+        // 扣除行内外留白和右侧 1px 分隔线，按实际字重判断是否需要提示。
+        let text_width = width - (MENU_INSET + ROW_PADDING) * 2. - px(1.);
         let query = self.menu_search.read(cx).value();
         let searching = !query.trim().is_empty();
         let mut sections = filtered_sections(&query, self.english_menu).peekable();
@@ -325,29 +360,46 @@ impl Gallery {
         let muted = theme.muted_foreground;
         let search = Input::new(&self.menu_search)
             .id("menu-search")
-            .aria_label("搜索组件或分类")
-            .prefix(Icon::new(IconName::Search).small().text_color(muted))
-            .cleanable(true)
-            .when(query.is_empty(), |input| {
-                input.suffix(Kbd::new(search_shortcut(cx)).outline().rounded(px(4.)))
-            });
+            .aria_label("搜索演示或分类")
+            .prefix(
+                Icon::new(SemiIcon::Search)
+                    .small()
+                    .text_color(theme.sidebar_foreground),
+            )
+            .cleanable(true);
+        let text_style = window.text_style();
+        let menu_row = |page: Page| {
+            let title = page.title(self.english_menu);
+            let mut run = text_style.to_run(title.len());
+            if page == self.page {
+                run.font.weight = EMPHASIS;
+            }
+            let line = window
+                .text_system()
+                .shape_line(title.clone(), LABEL_SIZE, &[run], None);
+            self.menu_item(page, title.clone(), cx)
+                .h(density.row_height())
+                .when(line.width > text_width, |row| {
+                    row.tooltip(title).tooltip_placement(Placement::Right)
+                })
+        };
         let list = v_flex()
             .size_full()
-            .py_1()
+            .pt(px(2.))
+            .pb(density.section_gap())
             .gap(density.section_gap())
             .id("menu-items")
+            .role(Role::Navigation)
+            .aria_label("演示目录")
             .overflow_y_scroll()
             .track_scroll(&self.menu_scroll)
             .when(empty, |list| {
                 list.child(
-                    v_flex()
-                        .items_center()
-                        .gap_2()
-                        .py_6()
+                    div()
+                        .px_4()
+                        .pt_3()
                         .text_color(muted)
-                        .child(Icon::new(IconName::SearchX).with_size(px(20.)))
-                        .child("未找到匹配的组件")
-                        .child(div().text_xs().child("按 Esc 清空搜索")),
+                        .child("没有匹配的演示页面。"),
                 )
             })
             .children(sections.map(|(index, title, pages)| {
@@ -356,48 +408,35 @@ impl Gallery {
                 let current = pages.contains(&self.page);
                 v_flex()
                     .flex_shrink_0()
-                    .px(px(10.))
+                    .px(MENU_INSET)
+                    .pt(density.section_gap())
                     .child(self.section_header(index, title, searching, current, cx))
                     .when(expanded, |group| {
-                        group.children(
-                            pages
-                                .into_iter()
-                                .map(|page| self.menu_item(page, cx).h(density.row_height())),
-                        )
+                        group.children(pages.into_iter().map(menu_row))
                     })
             }));
 
         v_flex()
-            .w(relative(0.26))
-            .max_w(px(264.))
-            .min_w(px(216.))
+            .w(width)
             .flex_shrink_0()
             .mb_2()
             .border_r_1()
             .border_color(cx.theme().sidebar_border)
-            .child(div().flex_shrink_0().px(px(10.)).py_1().child(
+            .child(div().flex_shrink_0().p_2().child(
                 Filled::new(search).when(theme.sidebar != theme.background, |field| {
                     field.background(theme.background)
                 }),
             ))
-            .child(
-                div()
-                    .relative()
-                    .flex_1()
-                    .min_h_0()
-                    .mb(density.section_gap())
-                    .child(list)
-                    .vertical_scrollbar(&self.menu_scroll),
-            )
+            .child(menu_list(list, &self.menu_scroll))
             .child(self.menu_footer(cx))
     }
 
     fn icon_menu(&self, cx: &Context<Self>) -> Div {
         let search = Button::new("menu-search-button")
             .ghost()
-            .icon(IconName::Search)
+            .icon(SemiIcon::Search)
             .tooltip(format!(
-                "搜索组件或分类  {}",
+                "搜索演示或分类  {}",
                 Kbd::format(&search_shortcut(cx))
             ))
             .tooltip_placement(Placement::Right)
@@ -406,6 +445,8 @@ impl Gallery {
         // 每个直接子项对应一个页面，分隔线随该组的第一项滚动。
         let icons = v_flex()
             .id("menu-icons")
+            .role(Role::Navigation)
+            .aria_label("演示目录")
             .size_full()
             .overflow_y_scroll()
             .track_scroll(&self.icon_scroll)
@@ -417,7 +458,11 @@ impl Gallery {
                     .when(separator, |row| {
                         row.child(div().my_1().w_5().h(px(1.)).bg(cx.theme().sidebar_border))
                     })
-                    .child(self.menu_item(page, cx).w_9().h_8())
+                    .child(
+                        self.menu_item(page, page.title(self.english_menu), cx)
+                            .w_9()
+                            .h_8(),
+                    )
             }));
         v_flex()
             .w(px(56.))
@@ -432,16 +477,7 @@ impl Gallery {
                     .justify_center()
                     .child(search),
             )
-            .child(
-                div()
-                    .relative()
-                    .flex_1()
-                    .min_h_0()
-                    .mt_0p5()
-                    .mb_1()
-                    .child(icons)
-                    .vertical_scrollbar(&self.icon_scroll),
-            )
+            .child(menu_list(icons, &self.icon_scroll).mt_0p5().mb_1())
             .child(self.menu_footer(cx))
     }
 
@@ -456,28 +492,23 @@ impl Gallery {
         let collapsed = self.collapsed_sections[index];
         let label = h_flex()
             .w_full()
-            .h(px(24.))
-            .px_2()
+            .h(px(20.))
+            .px(MENU_INSET)
             .justify_between()
-            .text_xs()
-            .font_weight(EMPHASIS)
+            .text_size(px(12.))
+            .font_weight(FontWeight::BOLD)
             .text_color(cx.theme().muted_foreground)
             .child(title);
         if searching {
             return label.into_any_element();
         }
 
-        let chevron = if collapsed {
-            IconName::ChevronRight
-        } else {
-            IconName::ChevronDown
-        };
         Button::new(("menu-section", index))
             .ghost()
             .w_full()
-            .h(px(24.))
+            .h(px(20.))
             .px_0()
-            .rounded(cx.theme().radius_lg)
+            .rounded(cx.theme().radius)
             .aria_expanded(!collapsed)
             .accessibility_label(if self.english_menu {
                 format!("{title} group")
@@ -489,7 +520,9 @@ impl Gallery {
                     .when(collapsed && current, |label| {
                         label.text_color(cx.theme().primary)
                     })
-                    .child(Icon::new(chevron).with_size(px(14.))),
+                    .when(collapsed, |row| {
+                        row.child(Icon::new(IconName::ChevronRight).with_size(px(14.)))
+                    }),
             )
             .on_click(cx.listener(move |this, _, _, cx| {
                 this.collapsed_sections[index] = !this.collapsed_sections[index];
@@ -498,14 +531,18 @@ impl Gallery {
             .into_any_element()
     }
 
-    fn menu_item(&self, page: Page, cx: &Context<Self>) -> Button {
-        let (name, key, icon) = page.details();
-        let label = if self.english_menu { key } else { name };
-        NavigationItem::new(key, icon, label)
-            .when(!self.english_menu, |item| item.suffix(key))
+    fn menu_item(&self, page: Page, title: SharedString, cx: &Context<Self>) -> Button {
+        let (_, key, icon) = page.details();
+        NavigationItem::new(key, icon, title)
+            .show_icon(false)
             .selected(page == self.page)
             .collapsed(!self.menu_expanded)
             .into_button(cx)
+            .when(self.menu_expanded, |row| {
+                row.px(ROW_PADDING)
+                    .rounded(cx.theme().radius)
+                    .text_size(LABEL_SIZE)
+            })
             .tab_stop(page == self.page)
             .when(page == self.page, |button| {
                 button.track_focus(&self.menu_focus)
@@ -528,41 +565,38 @@ impl Gallery {
         };
 
         let footer = if self.menu_expanded {
-            h_flex().mx(px(10.)).py_2().gap_1()
+            h_flex().h(px(48.)).px(MENU_INSET).justify_end()
         } else {
             v_flex().items_center().mx_2().py_1()
         };
-        let tool = |id: &'static str, icon: IconName| {
+        let tool = |id: &'static str, icon: SemiIcon| {
             Button::new(id)
                 .ghost()
                 .icon(icon)
+                .when(self.menu_expanded, |button| button.size(px(36.)))
                 .when(!self.menu_expanded, |button| {
                     button.tooltip_placement(Placement::Right)
                 })
         };
         footer
             .flex_shrink_0()
-            .border_t_1()
-            .border_color(cx.theme().sidebar_border)
-            .text_color(cx.theme().muted_foreground)
             .child(
-                tool("docs", IconName::BookOpen)
+                tool("docs", SemiIcon::Globe)
                     .tooltip("Semi.Avalonia 文档")
                     .on_click(|_, _, cx| cx.open_url("https://docs.irihi.tech/semi")),
             )
             .child(
-                tool("github", IconName::Github)
+                tool("github", SemiIcon::GithubLogo)
                     .tooltip("Semi.Avalonia 示例源码")
                     .on_click(|_, _, cx| cx.open_url("https://github.com/irihitech/Semi.Avalonia/tree/main/demo/Semi.Avalonia.Demo")),
             )
-            .when(self.menu_expanded, |footer| footer.child(div().flex_1()))
             .child(
-                tool("toggle-mode", if dark { IconName::Moon } else { IconName::Sun })
+                tool("toggle-mode", if dark { SemiIcon::Moon } else { SemiIcon::Sun })
                     .tooltip(if dark { "切换到亮色" } else { "切换到暗色" })
                     .on_click(|_, _, cx| gpui_semi::toggle_mode(cx)),
             )
             .child(
-                tool("menu-settings", IconName::Settings)
+                tool("menu-settings", SemiIcon::Menu)
                     .tooltip("主题与菜单语言")
                     .dropdown_menu_with_anchor(anchor, move |menu, _, _| {
                         let gallery = gallery.clone();

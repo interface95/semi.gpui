@@ -1,4 +1,4 @@
-use crate::view::test_support::with_gallery;
+use crate::view::test_support::{click_page, with_gallery};
 use gpui_kit::component::{ActiveTheme as _, Colorize as _};
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{ScrollDelta, TestAppContext, point, px};
@@ -6,7 +6,7 @@ use gpui_kit::{ScrollDelta, TestAppContext, point, px};
 #[gpui_kit::test]
 fn palette_tracks_the_selected_key_and_copies_the_current_theme(cx: &mut TestAppContext) {
     with_gallery(cx, 1280., 820., |window, cx| {
-        window.click("Palette", cx);
+        click_page(window, "Palette", cx);
         assert_eq!(window.find("primary.background").checked(), Some(true));
         window.click("success.background", cx);
         window.press("right", cx);
@@ -26,8 +26,8 @@ fn palette_tracks_the_selected_key_and_copies_the_current_theme(cx: &mut TestApp
         );
 
         window.click("toggle-mode", cx);
-        window.click("Button", cx);
-        window.click("Palette", cx);
+        click_page(window, "Button", cx);
+        click_page(window, "Palette", cx);
         assert_eq!(
             window.find("success.hover.background").checked(),
             Some(true)
@@ -42,7 +42,7 @@ fn palette_tracks_the_selected_key_and_copies_the_current_theme(cx: &mut TestApp
 #[gpui_kit::test]
 fn palette_keeps_details_in_reach_in_the_minimum_window(cx: &mut TestAppContext) {
     with_gallery(cx, 760., 520., |window, cx| {
-        window.click("Palette", cx);
+        click_page(window, "Palette", cx);
         let details = window.find("copy-key").bounds();
         let first = window.find("primary.background").bounds();
         assert!(details.bottom() < first.top());
@@ -68,7 +68,7 @@ fn palette_keeps_details_in_reach_in_the_minimum_window(cx: &mut TestAppContext)
 #[gpui_kit::test]
 fn palette_details_stay_visible_while_browsing_translucent_colors(cx: &mut TestAppContext) {
     with_gallery(cx, 760., 520., |window, cx| {
-        window.click("Palette", cx);
+        click_page(window, "Palette", cx);
         let top = window.find("copy-hex").bounds().top();
         window.scroll(
             "primary.background",

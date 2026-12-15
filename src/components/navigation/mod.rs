@@ -20,6 +20,7 @@ pub struct NavigationItem {
     suffix: Option<SharedString>,
     selected: bool,
     collapsed: bool,
+    show_icon: bool,
 }
 
 impl NavigationItem {
@@ -35,6 +36,7 @@ impl NavigationItem {
             suffix: None,
             selected: false,
             collapsed: false,
+            show_icon: true,
         }
     }
 
@@ -51,6 +53,12 @@ impl NavigationItem {
 
     pub fn collapsed(mut self, collapsed: bool) -> Self {
         self.collapsed = collapsed;
+        self
+    }
+
+    /// 控制展开时是否显示前置图标。窄栏始终保留图标和完整的标题提示。
+    pub fn show_icon(mut self, show: bool) -> Self {
+        self.show_icon = show;
         self
     }
 
@@ -98,7 +106,7 @@ impl NavigationItem {
                 h_flex()
                     .w_full()
                     .gap(spacing.sm)
-                    .child(icon.with_size(px(16.)))
+                    .when(self.show_icon, |row| row.child(icon.with_size(px(16.))))
                     .child(
                         div()
                             .when(self.suffix.is_some(), |label| label.flex_none())
