@@ -10,6 +10,51 @@ fn primary_hex(cx: &App) -> String {
 }
 
 #[gpui_kit::test]
+fn shared_semantic_colors_resolve_at_render_time(cx: &mut TestAppContext) {
+    use crate::SemanticColor;
+
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        init(cx);
+        for (light, dark) in [
+            (LIGHT, DARK),
+            (super::ONE_LIGHT, super::ONE_DARK),
+            (super::CONTRAST_LIGHT, super::CONTRAST_DARK),
+        ] {
+            apply(light, dark, cx).unwrap();
+            for _ in 0..2 {
+                let t = cx.theme();
+                for (kind, fill) in [
+                    (SemanticColor::Neutral, t.secondary),
+                    (SemanticColor::Primary, t.primary),
+                    (SemanticColor::Info, t.info),
+                    (SemanticColor::Success, t.success),
+                    (SemanticColor::Warning, t.warning),
+                    (SemanticColor::Danger, t.danger),
+                ] {
+                    assert_eq!(kind.color(t), fill);
+                    let ink = kind.text(t);
+                    for (fg, bg) in [
+                        (ink, t.background),
+                        (ink, t.background.blend(fill.opacity(0.14))),
+                        (kind.foreground(t), fill),
+                    ] {
+                        assert!(
+                            super::colors::contrast(fg, bg) >= 4.5,
+                            "{} {kind:?} {} on {}",
+                            t.theme_name(),
+                            fg.to_hex(),
+                            bg.to_hex()
+                        );
+                    }
+                }
+                toggle_mode(cx);
+            }
+        }
+    });
+}
+
+#[gpui_kit::test]
 fn init_applies_semi_palette(cx: &mut TestAppContext) {
     cx.update(|cx| {
         gpui_kit::init(cx);
@@ -43,9 +88,11 @@ fn palette_survives_mode_switch(cx: &mut TestAppContext) {
 
         toggle_mode(cx);
         assert_eq!(primary_hex(cx), DARK_PRIMARY);
+        assert_eq!(cx.theme().tab_active_foreground, cx.theme().primary);
 
         toggle_mode(cx);
         assert_eq!(primary_hex(cx), LIGHT_PRIMARY);
+        assert_eq!(cx.theme().tab_active_foreground, cx.theme().primary);
     });
 }
 
@@ -211,5 +258,69 @@ fn one_preserves_zed_surfaces_and_toggles_independently_of_semi(cx: &mut TestApp
 
         apply(LIGHT, DARK, cx).unwrap();
         assert_eq!(cx.theme().colors, semi);
+    });
+}
+
+#[gpui_kit::test]
+fn table_surfaces_share_list_selection_and_theme_chrome(cx: &mut TestAppContext) {
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        init(cx);
+        for (light, dark) in [(LIGHT, DARK), (super::ONE_LIGHT, super::ONE_DARK)] {
+            apply(light, dark, cx).unwrap();
+            for _ in 0..2 {
+                let theme = cx.theme();
+                assert_eq!(theme.table, theme.background);
+                assert_eq!(theme.table_head, theme.secondary);
+                assert_eq!(theme.table_head_foreground, theme.foreground);
+                assert_eq!(theme.table_foot, theme.secondary);
+                assert_eq!(theme.table_foot_foreground, theme.foreground);
+                assert_eq!(theme.table_even, theme.muted);
+                assert_eq!(theme.table_row_border, theme.border);
+                assert_eq!(theme.table_active, theme.list_active);
+                assert_eq!(theme.table_active_border, theme.list_active_border);
+                assert_eq!(theme.table_hover, theme.list_hover);
+                toggle_mode(cx);
+            }
+        }
+    });
+}
+
+#[gpui_kit::test]
+fn contrast_pair_has_readable_text_and_independent_preview(cx: &mut TestAppContext) {
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        init(cx);
+        assert!(super::preview("not-registered", cx).is_none());
+        let preview = super::preview(super::CONTRAST_DARK, cx).unwrap();
+        assert!(preview.is_dark());
+        assert!(!cx.theme().is_dark());
+        for (name, mode) in [
+            ("Contrast Light", ThemeMode::Light),
+            ("Contrast Dark", ThemeMode::Dark),
+        ] {
+            assert!(
+                ThemeRegistry::global(cx).themes().contains_key(name),
+                "missing {name}"
+            );
+            super::apply_with_mode("Contrast Light", "Contrast Dark", mode, cx).unwrap();
+            let t = cx.theme();
+            assert_eq!(t.theme_name(), name);
+            for (ink, background) in [
+                (t.foreground, t.background),
+                (t.muted_foreground, t.background),
+                (t.primary_foreground, t.primary),
+                (t.sidebar_primary_foreground, t.sidebar_primary),
+            ] {
+                assert!(
+                    super::colors::contrast(ink, background) >= 7.0,
+                    "{name}: {} on {}",
+                    ink.to_hex(),
+                    background.to_hex()
+                );
+            }
+        }
+        toggle_mode(cx);
+        assert_eq!(cx.theme().theme_name(), "Contrast Light");
     });
 }

@@ -1,4 +1,4 @@
-use crate::{Filled, NavigationItem, styles::Density};
+use crate::{Field, FieldAppearance, Filled, NavigationItem, styles::Density};
 use gpui_kit::component::{
     ActiveTheme as _, IconName, Theme,
     input::{Input, InputState},
@@ -13,6 +13,8 @@ use gpui_kit::{
 struct Controls {
     enabled: Entity<InputState>,
     disabled: Entity<InputState>,
+    outlined: Entity<InputState>,
+    plain: Entity<InputState>,
 }
 
 impl Render for Controls {
@@ -26,6 +28,13 @@ impl Render for Controls {
             )
             .child(NavigationItem::new("search", IconName::Search, "搜索").collapsed(true))
             .child(Filled::new(Input::new(&self.enabled).id("enabled")))
+            .child(
+                Field::new(Input::new(&self.outlined).id("outlined"))
+                    .appearance(FieldAppearance::Bordered),
+            )
+            .child(
+                Field::new(Input::new(&self.plain).id("plain")).appearance(FieldAppearance::Plain),
+            )
             .child(
                 Filled::new(Input::new(&self.disabled).id("disabled").disabled(true))
                     .disabled(true),
@@ -42,6 +51,8 @@ fn controls_use_the_hosts_current_colors_without_gallery_state(cx: &mut TestAppC
     });
     let handle = cx.open_window(size(px(320.), px(240.)), |window, cx| {
         let controls = cx.new(|cx| Controls {
+            outlined: cx.new(|cx| InputState::new(window, cx)),
+            plain: cx.new(|cx| InputState::new(window, cx)),
             enabled: cx.new(|cx| InputState::new(window, cx)),
             disabled: cx.new(|cx| InputState::new(window, cx)),
         });
@@ -58,6 +69,22 @@ fn controls_use_the_hosts_current_colors_without_gallery_state(cx: &mut TestAppC
         assert_eq!(window.find("search").label(), Some("搜索"));
         assert_eq!(window.find("search").selected(), Some(false));
         assert_eq!(window.find("search").description(), None);
+
+        let outlined = window
+            .find("outlined")
+            .bounds()
+            .scale(window.scale_factor());
+        assert!(
+            window
+                .painted_quads()
+                .iter()
+                .any(|quad| { quad.bounds == outlined && quad.border_color == cx.theme().input })
+        );
+        window.hover("plain", cx);
+        let plain = window.find("plain").bounds().scale(window.scale_factor());
+        assert!(!window.painted_quads().iter().any(|quad| {
+            quad.bounds == plain && quad.background == cx.theme().secondary_hover.into()
+        }));
 
         for (id, fill) in [
             ("enabled", cx.theme().secondary_hover),

@@ -82,6 +82,9 @@
         "button.secondary.active.background": "#E4E4E5",
         "button.secondary.foreground": "#1C1F23",
 
+        "tab.foreground": "#6B7075",
+        "tab.active.foreground": "#0064FA",
+
         "link": "#0064FA",
         "link.hover": "#0062D6",
         "link.active": "#004FB3",
@@ -100,6 +103,17 @@
         "list.hover.background": "#F4F5F5",
         "list.active.background": "#EAF5FF",
         "list.active.border": "#0064FA",
+
+        "table.background": "#FFFFFF",
+        "table.head.background": "#F4F5F5",
+        "table.head.foreground": "#1C1F23",
+        "table.foot.background": "#F4F5F5",
+        "table.foot.foreground": "#1C1F23",
+        "table.even.background": "#F4F5F5",
+        "table.hover.background": "#F4F5F5",
+        "table.active.background": "#EAF5FF",
+        "table.active.border": "#0064FA",
+        "table.row.border": "#1C1F2314",
 
         "switch.background": "#C6CACD",
         "switch.thumb.background": "#FFFFFF",
@@ -185,6 +199,9 @@
         "button.secondary.active.background": "#454548",
         "button.secondary.foreground": "#F9F9F9",
 
+        "tab.foreground": "#A7ABB0",
+        "tab.active.foreground": "#54A9FF",
+
         "link": "#54A9FF",
         "link.hover": "#7FC1FF",
         "link.active": "#A9D7FF",
@@ -203,6 +220,17 @@
         "list.hover.background": "#323236",
         "list.active.background": "#54A9FF33",
         "list.active.border": "#54A9FF",
+
+        "table.background": "#16161A",
+        "table.head.background": "#323236",
+        "table.head.foreground": "#F9F9F9",
+        "table.foot.background": "#323236",
+        "table.foot.foreground": "#F9F9F9",
+        "table.even.background": "#232429",
+        "table.hover.background": "#323236",
+        "table.active.background": "#54A9FF33",
+        "table.active.border": "#54A9FF",
+        "table.row.border": "#FFFFFF14",
 
         "switch.background": "#41464C",
         "switch.thumb.background": "#FFFFFF",

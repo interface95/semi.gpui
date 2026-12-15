@@ -1,30 +1,49 @@
-//! Semi 的填充式输入外观。
+//! 输入框、多行文本和组合框的共用外观。
 
 use crate::theme::ControlColors;
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
-/// 把输入类控件（`Input`、`Textarea`、`Select`）包成 Semi 的填充式外观：
-/// 浅灰底、无边框，悬停时加深，聚焦时出现主色描边。
-///
-/// 组件库的输入框在亮色下固定用页面背景色做底，主题配置改不了，
-/// 所以这里清掉控件自己的底色和描边，由外层容器来画。
+/// 输入类控件的常态外观。聚焦时由内部控件绘制焦点提示。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum FieldAppearance {
+    /// 填充底色，鼠标悬停时加深。
+    #[default]
+    Filled,
+    /// 显示主题描边，适合与输入框底色接近的容器。
+    Bordered,
+    /// 常态和悬停时保持透明。
+    Plain,
+}
+
+/// 原有填充式输入框接口。等同于默认外观的 [`Field`]。
+pub type Filled<E> = Field<E>;
+
+/// 为 GPUI Kit 的 Input、Textarea 或 Select 统一外观，保留原控件的编辑和焦点处理。
 #[derive(IntoElement)]
-pub struct Filled<E: Styled + IntoElement + 'static> {
+pub struct Field<E: Styled + IntoElement + 'static> {
     control: E,
+    appearance: FieldAppearance,
     disabled: bool,
     background: Option<Hsla>,
 }
 
-impl<E: Styled + IntoElement + 'static> Filled<E> {
+impl<E: Styled + IntoElement + 'static> Field<E> {
     /// 包住一个输入类控件。
     pub fn new(control: E) -> Self {
         Self {
             control,
+            appearance: FieldAppearance::Filled,
             disabled: false,
             background: None,
         }
+    }
+
+    /// 设置输入类控件的外观。
+    pub fn appearance(mut self, appearance: FieldAppearance) -> Self {
+        self.appearance = appearance;
+        self
     }
 
     /// 面板与控件底色相近时可指定常态背景，悬停仍使用当前主题的颜色。
@@ -40,22 +59,27 @@ impl<E: Styled + IntoElement + 'static> Filled<E> {
     }
 }
 
-impl<E: Styled + IntoElement + 'static> RenderOnce for Filled<E> {
+impl<E: Styled + IntoElement + 'static> RenderOnce for Field<E> {
     fn render(self, _window: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = cx.theme();
         let colors = ControlColors::filled(theme);
-        let transparent = theme.transparent;
+        let (background, border) = match self.appearance {
+            FieldAppearance::Filled => (colors.background, theme.transparent),
+            FieldAppearance::Bordered => (theme.background, theme.input),
+            FieldAppearance::Plain => (theme.transparent, theme.transparent),
+        };
 
         div()
             .w_full()
             .rounded(theme.radius)
             // 组件库聚焦时会在描边外侧再画一圈光晕，Semi 没有，裁掉它。
             .overflow_hidden()
-            .bg(self.background.unwrap_or(colors.background))
-            .when(!self.disabled, |this| {
-                this.hover(|style| style.bg(colors.hover))
-            })
-            // 只清掉常态的底色和描边；聚焦时控件仍会把描边换成主色。
-            .child(self.control.bg(transparent).border_color(transparent))
+            .bg(self.background.unwrap_or(background))
+            .when(
+                !self.disabled && self.appearance == FieldAppearance::Filled,
+                |this| this.hover(|style| style.bg(colors.hover)),
+            )
+            // 边框交给内部控件绘制，聚焦时仍能换成主色。
+            .child(self.control.bg(theme.transparent).border_color(border))
     }
 }

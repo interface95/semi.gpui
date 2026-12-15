@@ -101,7 +101,9 @@ impl NavigationItem {
                     .child(icon.with_size(px(16.)))
                     .child(
                         div()
-                            .flex_1()
+                            .when(self.suffix.is_some(), |label| label.flex_none())
+                            .when(self.suffix.is_none(), |label| label.flex_1().min_w_0())
+                            .text_ellipsis()
                             .when(self.selected, |label| {
                                 label
                                     .font_weight(EMPHASIS)
@@ -110,7 +112,16 @@ impl NavigationItem {
                             .child(self.label),
                     )
                     .when_some(self.suffix, |row, suffix| {
-                        row.child(div().text_xs().text_color(secondary).child(suffix))
+                        row.child(
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .text_right()
+                                .text_xs()
+                                .text_ellipsis()
+                                .text_color(secondary)
+                                .child(suffix),
+                        )
                     }),
             )
     }

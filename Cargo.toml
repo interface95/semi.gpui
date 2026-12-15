@@ -15,6 +15,7 @@ test = true
 
 [dependencies]
 gpui-kit = "1.0.0"
+jiff = { version = "1.1", default-features = false, features = ["std"] }
 
 [dev-dependencies]
 # 测试和截图示例要用 `#[gpui_kit::test]` 与离屏渲染，需要这个 feature。

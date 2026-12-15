@@ -10,9 +10,10 @@ use std::fmt;
 use gpui_kit::App;
 use gpui_kit::component::{ActiveTheme as _, Theme, ThemeMode, ThemeRegistry};
 
-pub use colors::ControlColors;
+pub use colors::{ControlColors, SemanticColor};
 
 const SEMI_THEMES: &str = include_str!("../../themes/semi.json");
+const CONTRAST_THEMES: &str = include_str!("../../themes/contrast.json");
 // 从 Zed One 的界面配色映射而来。主题来源和 MIT 许可随配色文件一起分发。
 const ONE_THEMES: &str = include_str!("../../themes/one/one.json");
 
@@ -27,6 +28,9 @@ pub const ONE_LIGHT: &str = "One Light";
 
 /// Zed One 的暗色配色。
 pub const ONE_DARK: &str = "One Dark";
+/// 高对比度亮色与暗色主题的注册名。
+pub const CONTRAST_LIGHT: &str = "Contrast Light";
+pub const CONTRAST_DARK: &str = "Contrast Dark";
 
 /// 注册并启用 Semi，保留宿主当前的明暗模式。须在 `gpui_kit::init` 之后调用。
 ///
@@ -38,18 +42,27 @@ pub fn init(cx: &mut App) {
     apply(LIGHT, DARK, cx).expect("Semi 的亮暗主题应当可用");
 }
 
-/// 注册 Semi 和 Zed One 两组主题，保留当前配色和注册表中已有的同名主题。
+/// 注册 Semi、Zed One 和高对比度主题，保留当前配色和注册表中已有的同名主题。
 ///
 /// # Panics
 ///
 /// 内嵌的主题文件无法解析时会 panic。
 pub fn register(cx: &mut App) {
     let registry = ThemeRegistry::global_mut(cx);
-    for source in [SEMI_THEMES, ONE_THEMES] {
+    for source in [SEMI_THEMES, ONE_THEMES, CONTRAST_THEMES] {
         registry
             .load_themes_from_str(source)
             .expect("内嵌主题应当能解析");
     }
+}
+
+/// 解析独立的主题快照。宿主可将返回值传给局部渲染函数，不改变窗口或其他控件的全局主题。
+/// 仍然读取 `cx.theme()` 的 Kit 子控件会继续使用全局主题。
+pub fn preview(name: &str, cx: &App) -> Option<Theme> {
+    let config = ThemeRegistry::global(cx).themes().get(name)?;
+    let mut local = cx.theme().clone();
+    local.apply_config(config);
+    Some(local)
 }
 
 /// 没有找到与指定名称和明暗模式同时匹配的主题。
