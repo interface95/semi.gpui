@@ -2,7 +2,7 @@
 
 用 Rust 和 [GPUI Kit](https://gpui-kit.com) 构建 Semi Design 风格的桌面界面。给已有应用换一套配色，或按需使用按钮、表单、日期选择器、弹层和可编辑表格。
 
-**3 组亮暗主题** · **512 个内嵌图标** · **12 个分类，64 个演示页**
+**3 组亮暗主题** · **512 个内嵌图标** · **12 个分类，64 个演示页** · [MIT 许可证](LICENSE)
 
 [运行演示](#运行演示) · [快速接入](#快速接入) · [主题与配色](#主题与配色) · [控件用法](#控件用法) · [数据表格](#数据表格) · [图标库](#图标库) · [页面索引](#页面索引) · [常见问题](#常见问题) · [开发与验证](#开发与验证)
 
@@ -794,7 +794,7 @@ cargo run --locked --example screenshot -- target/grid.png \
 
 ## 资源与致谢
 
-**项目许可**　Semi.GPUI 当前尚未声明项目自身的许可证。下方的许可文件分别对应随库分发的第三方资源。
+Semi.GPUI 采用 [MIT 许可证](LICENSE)。随库分发的图标和配色保留各自的版权声明与许可证。
 
 - [GPUI Kit](https://gpui-kit.com) 提供窗口、控件、状态和主题注册表。
 - [Semi Design](https://github.com/DouyinFE/semi-design) 提供设计参考和图标资源。[Semi.Avalonia](https://github.com/irihitech/Semi.Avalonia) 提供演示布局参考、图标几何与分类。相应许可见 [Semi Design](src/icons/LICENSE-Semi.Design) 和 [Semi.Avalonia](src/icons/LICENSE-Semi.Avalonia)。

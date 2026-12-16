@@ -5,6 +5,7 @@ edition = "2024"
 # 已验证 1.100.1 可以编译，1.98.1 不行：gpui 0.3.0 用到了当时还不稳定的 `str::trim_prefix`。
 rust-version = "1.100"
 description = "Semi Design 风格的 GPUI Kit 主题、控件和图标库（非官方）"
+license = "MIT"
 repository = "https://github.com/interface95/semi.gpui"
 keywords = ["gpui", "semi", "theme", "ui"]
 categories = ["gui"]
