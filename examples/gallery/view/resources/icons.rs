@@ -369,9 +369,8 @@ impl Render for IconBrowser {
             .child(grid.flex_shrink_0());
         v_flex()
             .size_full()
-            .pt_4()
-            .pl_4()
-            .pr_1()
+            .pt_3()
+            .pl_3()
             .gap_3()
             .child(div().pr_3().child(self.toolbar(cx)))
             .child(div().pr_3().child(tabs))

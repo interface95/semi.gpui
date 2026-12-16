@@ -141,15 +141,18 @@ impl Gallery {
                     this.show_project(size, window, cx);
                 }))
         }));
-        let options = v_flex().gap_4().child(sizes).child(
-            ToggleSwitch::new("dialog-backdrop")
-                .label("点击遮罩关闭")
-                .checked(self.modals.dismiss_dialog)
-                .on_change(cx.listener(|this, value: &bool, _, cx| {
-                    this.modals.dismiss_dialog = *value;
-                    cx.notify();
-                })),
-        );
+        let options = h_flex()
+            .justify_between()
+            .child("基础对话框 · 宽度与遮罩")
+            .child(
+                ToggleSwitch::new("dialog-backdrop")
+                    .label("点击遮罩关闭")
+                    .checked(self.modals.dismiss_dialog)
+                    .on_change(cx.listener(|this, value: &bool, _, cx| {
+                        this.modals.dismiss_dialog = *value;
+                        cx.notify();
+                    })),
+            );
         let edit = row()
             .child(
                 ButtonAppearance::Solid
@@ -197,7 +200,7 @@ impl Gallery {
         v_flex()
             .w_full()
             .gap_2()
-            .child(demo_group("基础对话框 · 宽度与遮罩", options, cx))
+            .child(demo_group(options, sizes, cx))
             .child(demo_group("表单与校验", edit, cx))
             .child(demo_group("二次确认", danger, cx))
     }

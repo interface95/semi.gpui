@@ -34,6 +34,11 @@ fn popover_alignment_and_arrow_controls_work_in_a_narrow_window(cx: &mut TestApp
             window.click(key, cx);
             let bubble = window.find("pop-dismiss");
             assert!(bubble.visible());
+            if index == 4 {
+                let trigger = window.find(key).bounds();
+                // 右侧余量不足时改在左侧打开，整个气泡包括关闭按钮都应让开触发器。
+                assert!(bubble.bounds().right() < trigger.left());
+            }
             assert!(bubble.bounds().left() >= px(0.) && bubble.bounds().right() <= px(760.));
             assert!(bubble.bounds().bottom() <= px(520.));
             window.click("pop-dismiss", cx);

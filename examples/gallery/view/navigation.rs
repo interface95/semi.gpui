@@ -257,6 +257,23 @@ fn menu_list(content: impl IntoElement, handle: &ScrollHandle) -> Div {
 }
 
 impl Gallery {
+    pub(super) fn menu_width(&self, window: &Window) -> Pixels {
+        if self.menu_expanded {
+            (window.viewport_size().width * 0.28).clamp(px(216.), px(300.))
+        } else {
+            px(56.)
+        }
+    }
+
+    fn expanded_pages(&self, cx: &App) -> Vec<Page> {
+        let query = self.menu_search.read(cx).value();
+        let searching = !query.trim().is_empty();
+        filtered_sections(&query, self.english_menu)
+            .filter(|(i, _, _)| searching || !self.collapsed_sections[*i])
+            .flat_map(|(_, _, pages)| pages)
+            .collect()
+    }
+
     /// 整个目录共用一个页面焦点，Tab 可直接离开目录。方向键按当前过滤结果移动。
     pub(super) fn navigate_menu(
         &mut self,
@@ -265,31 +282,41 @@ impl Gallery {
         cx: &mut Context<Self>,
     ) {
         let key = &event.keystroke;
-        if !self.menu_focus.is_focused(window)
-            || key.modifiers.modified()
-            || !matches!(key.key.as_str(), "up" | "down" | "home" | "end")
-        {
+        if key.modifiers.modified() || !matches!(key.key.as_str(), "up" | "down" | "home" | "end") {
+            return;
+        }
+        let from_search = self.menu_expanded
+            && matches!(key.key.as_str(), "up" | "down")
+            && self
+                .menu_search
+                .read(cx)
+                .focus_handle(cx)
+                .is_focused(window);
+        if !from_search && !self.menu_focus.is_focused(window) {
             return;
         }
         let pages: Vec<Page> = if self.menu_expanded {
-            let query = self.menu_search.read(cx).value();
-            filtered_sections(&query, self.english_menu)
-                .filter(|(i, _, _)| !query.trim().is_empty() || !self.collapsed_sections[*i])
-                .flat_map(|(_, _, pages)| pages)
-                .collect()
+            self.expanded_pages(cx)
         } else {
             icon_pages().map(|(page, _)| page).collect()
         };
-        let Some(current) = pages.iter().position(|page| *page == self.page) else {
+        if pages.is_empty() {
             return;
-        };
+        }
+        let current = pages
+            .iter()
+            .position(|page| *page == self.page)
+            .unwrap_or(0);
         let index = match key.key.as_str() {
+            "up" if from_search => pages.len() - 1,
+            "down" if from_search => 0,
             "up" => current.saturating_sub(1),
             "down" => (current + 1).min(pages.len() - 1),
             "home" => 0,
             _ => pages.len() - 1,
         };
         self.page = pages[index];
+        self.menu_focus.focus(window, cx);
         self.reveal_menu_selection(cx);
         cx.stop_propagation();
         cx.notify();
@@ -332,15 +359,33 @@ impl Gallery {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        // 正文和底部工具保留焦点。展开后若没有可见页面，焦点回到搜索框。
+        let in_controls = self.menu_controls.contains_focused(window, cx);
+        if self.menu_expanded {
+            if in_controls
+                || self
+                    .menu_search
+                    .read(cx)
+                    .focus_handle(cx)
+                    .is_focused(window)
+            {
+                self.menu_focus.focus(window, cx);
+            }
+        } else if in_controls
+            || (self.menu_focus.is_focused(window) && self.expanded_pages(cx).is_empty())
+        {
+            self.focus_menu_search(window, cx);
+            return;
+        }
         self.menu_expanded = !self.menu_expanded;
         self.reveal_menu_selection(cx);
-        window.blur(cx);
         cx.notify();
     }
 
     pub(super) fn render_menu(&self, window: &Window, cx: &Context<Self>) -> Div {
+        let width = self.menu_width(window);
         if !self.menu_expanded {
-            return self.icon_menu(cx);
+            return self.icon_menu(cx).w(width);
         }
 
         // 最小窗口也能完整显示最长的「展示」组，键盘按分组滚动时不会裁掉末项。
@@ -349,13 +394,25 @@ impl Gallery {
         } else {
             Density::Regular
         };
-        let width = (window.viewport_size().width * 0.28).clamp(px(216.), px(300.));
         // 扣除行内外留白和右侧 1px 分隔线，按实际字重判断是否需要提示。
-        let text_width = width - (MENU_INSET + ROW_PADDING) * 2. - px(1.);
+        let padding = if width < px(240.) {
+            px(8.)
+        } else {
+            ROW_PADDING
+        };
+        let text_width = width - (MENU_INSET + padding) * 2. - px(1.);
         let query = self.menu_search.read(cx).value();
         let searching = !query.trim().is_empty();
-        let mut sections = filtered_sections(&query, self.english_menu).peekable();
-        let empty = sections.peek().is_none();
+        let sections: Vec<_> = filtered_sections(&query, self.english_menu).collect();
+        // 搜索或折叠隐藏当前页后，首个可见条目仍可通过 Tab 到达，不自动切页。
+        let visible = sections
+            .iter()
+            .filter(|(i, _, _)| searching || !self.collapsed_sections[*i])
+            .flat_map(|(_, _, pages)| pages.iter().copied());
+        let tab_target = visible
+            .clone()
+            .find(|page| *page == self.page)
+            .or_else(|| visible.into_iter().next());
         let theme = cx.theme();
         let muted = theme.muted_foreground;
         let search = Input::new(&self.menu_search)
@@ -377,7 +434,10 @@ impl Gallery {
             let line = window
                 .text_system()
                 .shape_line(title.clone(), LABEL_SIZE, &[run], None);
-            self.menu_item(page, title.clone(), cx)
+            self.menu_item(page, title.clone(), Some(page) == tab_target, cx)
+                .px(padding)
+                .rounded(theme.radius)
+                .text_size(LABEL_SIZE)
                 .h(density.row_height())
                 .when(line.width > text_width, |row| {
                     row.tooltip(title).tooltip_placement(Placement::Right)
@@ -389,11 +449,12 @@ impl Gallery {
             .pb(density.section_gap())
             .gap(density.section_gap())
             .id("menu-items")
+            .track_focus(&self.menu_controls)
             .role(Role::Navigation)
             .aria_label("演示目录")
             .overflow_y_scroll()
             .track_scroll(&self.menu_scroll)
-            .when(empty, |list| {
+            .when(sections.is_empty(), |list| {
                 list.child(
                     div()
                         .px_4()
@@ -402,7 +463,7 @@ impl Gallery {
                         .child("没有匹配的演示页面。"),
                 )
             })
-            .children(sections.map(|(index, title, pages)| {
+            .children(sections.into_iter().map(|(index, title, pages)| {
                 // 搜索时临时展开匹配的分组，不改变用户原来的折叠状态。
                 let expanded = searching || !self.collapsed_sections[index];
                 let current = pages.contains(&self.page);
@@ -459,22 +520,22 @@ impl Gallery {
                         row.child(div().my_1().w_5().h(px(1.)).bg(cx.theme().sidebar_border))
                     })
                     .child(
-                        self.menu_item(page, page.title(self.english_menu), cx)
+                        self.menu_item(page, page.title(self.english_menu), page == self.page, cx)
                             .w_9()
                             .h_8(),
                     )
             }));
         v_flex()
-            .w(px(56.))
             .flex_shrink_0()
             .mb_2()
             .border_r_1()
             .border_color(cx.theme().sidebar_border)
             .child(
                 h_flex()
-                    .h(px(40.))
+                    .h(px(48.))
                     .flex_shrink_0()
                     .justify_center()
+                    .track_focus(&self.menu_controls)
                     .child(search),
             )
             .child(menu_list(icons, &self.icon_scroll).mt_0p5().mb_1())
@@ -531,22 +592,21 @@ impl Gallery {
             .into_any_element()
     }
 
-    fn menu_item(&self, page: Page, title: SharedString, cx: &Context<Self>) -> Button {
+    fn menu_item(
+        &self,
+        page: Page,
+        title: SharedString,
+        tab_stop: bool,
+        cx: &Context<Self>,
+    ) -> Button {
         let (_, key, icon) = page.details();
         NavigationItem::new(key, icon, title)
             .show_icon(false)
             .selected(page == self.page)
             .collapsed(!self.menu_expanded)
             .into_button(cx)
-            .when(self.menu_expanded, |row| {
-                row.px(ROW_PADDING)
-                    .rounded(cx.theme().radius)
-                    .text_size(LABEL_SIZE)
-            })
-            .tab_stop(page == self.page)
-            .when(page == self.page, |button| {
-                button.track_focus(&self.menu_focus)
-            })
+            .tab_stop(tab_stop)
+            .when(tab_stop, |button| button.track_focus(&self.menu_focus))
             .on_click(cx.listener(move |this, _, window, cx| {
                 this.page = page;
                 this.menu_focus.focus(window, cx);

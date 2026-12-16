@@ -43,7 +43,7 @@ fn muted(label: impl Into<SharedString>, cx: &App) -> Div {
 }
 
 impl Gallery {
-    pub(super) fn render_popovers(&self, cx: &Context<Self>) -> Div {
+    pub(super) fn render_popovers(&self, window: &Window, cx: &Context<Self>) -> Div {
         let profile = Button::new("pop-profile")
             .light(ButtonKind::Primary, cx)
             .label("成员资料")
@@ -113,15 +113,29 @@ impl Gallery {
 
         use PopupPlacement::*;
         let arrow = !self.overlays.hide_arrow;
+        // 触发矩阵居中，右侧气泡还需容纳文字、关闭按钮、箭头以及窗口边缘留白。
+        let matrix_width = px(104. * 3. + 12. * 2.);
+        let right_space =
+            (window.viewport_size().width - self.menu_width(window) - matrix_width) / 2.;
         let trigger = |i: usize, placement, label: &'static str| {
+            let flip = placement == After && right_space < px(168.);
+            let message = if flip {
+                "已移至左侧".to_owned()
+            } else {
+                format!("显示在{label}")
+            };
             Button::new(("pop-place", i))
                 .w(px(104.))
                 .light(ButtonKind::Tertiary, cx)
                 .label(label)
-                .semi_popover(("placement-panel", i), placement, cx)
+                .semi_popover(
+                    ("placement-panel", i),
+                    if flip { Before } else { placement },
+                    cx,
+                )
                 .arrow(arrow)
                 .content(move |_, _, cx| {
-                    h_flex().gap_3().child(format!("显示在{label}")).child(
+                    h_flex().gap_3().child(message.clone()).child(
                         Button::new("pop-dismiss")
                             .ghost()
                             .small()

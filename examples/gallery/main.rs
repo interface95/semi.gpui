@@ -19,7 +19,7 @@ fn main() -> Result<()> {
     let page = if args.any(|arg| arg == "--page") {
         Page::from_key(&args.next().unwrap_or_default().to_string_lossy())?
     } else {
-        Page::Button
+        Page::Overview
     };
     application().with_assets(assets::AllAssets).run(move |cx| {
         init(cx);

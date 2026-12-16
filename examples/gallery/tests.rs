@@ -710,7 +710,11 @@ async fn settings_can_switch_menu_labels_without_changing_page(cx: &mut TestAppC
     cx.update_window(handle.into(), |_, window, _| {
         assert_eq!(window.find("Button").label(), Some("Button"));
         assert_eq!(window.find("Button").selected(), Some(true));
-        assert_eq!(window.find_by_label("Button").selected(), Some(true));
+        assert_eq!(window.find("page-title").label(), Some("Button"));
+        assert_eq!(
+            window.find("page-title").role(),
+            Some(gpui_kit::Role::Heading)
+        );
         assert_eq!(window.find_by_label("Button group").expanded(), Some(true));
         assert!(window.find("size-large").visible());
     })

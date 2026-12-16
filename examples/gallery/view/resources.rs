@@ -1,8 +1,10 @@
 //! 资源浏览器直接读取已注册的主题、图标和实际页面目录。
 #[path = "resources/icons.rs"]
 mod icons;
+#[path = "resources/overview.rs"]
+mod overview;
 
-use super::{Gallery, Page, demo_group, navigation::SECTIONS};
+use super::{Gallery, Page, demo_group};
 use gpui_kit::assets::IconName;
 use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::component::{
@@ -19,6 +21,7 @@ use gpui_semi::{ButtonKind, Filled, SemiButton as _, SemiHyperlinkButton, theme}
 
 pub(super) struct Resources {
     icons: Option<Entity<icons::IconBrowser>>,
+    playground: Option<Entity<overview::Playground>>,
     scope: &'static str,
     title: Entity<InputState>,
 }
@@ -27,6 +30,7 @@ impl Resources {
     pub(super) fn new(window: &mut Window, cx: &mut Context<Gallery>) -> Self {
         Self {
             icons: None,
+            playground: None,
             scope: theme::ONE_LIGHT,
             title: cx.new(|cx| InputState::new(window, cx).default_value("Semi Design")),
         }
@@ -106,45 +110,8 @@ impl Gallery {
         let t = cx.theme();
         let state = &self.resources;
         let row = || h_flex().w_full().gap_3().flex_wrap();
-        let mut content = v_flex().w_full().gap_2();
+        let content = v_flex().w_full().gap_2();
         match self.page {
-            Page::Overview => {
-                let total: usize = SECTIONS.iter().map(|(_, _, pages)| pages.len()).sum();
-                content = content.child(
-                    v_flex()
-                        .gap_1()
-                        .p_3()
-                        .child(div().text_xl().font_semibold().child("Semi.GPUI 组件目录"))
-                        .child(caption(
-                            format!(
-                                "{} 个分类 · {total} 个示例页 · ⌘ K 快速查找",
-                                SECTIONS.len()
-                            ),
-                            cx,
-                        )),
-                );
-                content.children(SECTIONS.iter().map(|&(name, _, pages)| {
-                    demo_group(
-                        name,
-                        row().children(pages.iter().map(|&page| {
-                            let (label, key, icon) = page.details();
-                            Button::new(("jump", page as usize))
-                                .light(ButtonKind::Tertiary, cx)
-                                .label(label)
-                                .tooltip(key)
-                                .icon(icon)
-                                .on_click(cx.listener(move |this, _, window, cx| {
-                                    this.page = page;
-                                    this.menu_search
-                                        .update(cx, |s, cx| s.set_value("", window, cx));
-                                    this.expand_menu(cx);
-                                    cx.notify();
-                                }))
-                        })),
-                        cx,
-                    )
-                }))
-            }
             Page::AboutUs => content.child(demo_group(
                 "关于 Semi.GPUI",
                 v_flex()

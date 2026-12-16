@@ -4,7 +4,7 @@
 //!
 //! - `--zed` 选择 Zed One 配色，默认使用 Semi 配色
 //! - `--dark` 切换为暗色，可与 `--zed` 组合使用
-//! - `--page <控件名>`：打开指定页面，例如 `--page Notification`，默认打开 Button
+//! - `--page <控件名>`：打开指定页面，例如 `--page Notification`，默认打开 Overview
 //! - `--size <宽>x<高>`：设置窗口大小，例如 `760x520`
 //! - `--scroll <距离>`：先向下滚动这么多
 //! - `--click <x>,<y>`、`--double-click <x>,<y>`：按顺序执行，支持先选分组再双击编辑
@@ -129,7 +129,7 @@ fn draw(cx: &mut VisualTestAppContext, window: AnyWindowHandle) -> Result<()> {
 
 fn parse_args() -> Result<Options> {
     let mut options = Options {
-        page: Page::Button,
+        page: Page::Overview,
         output: PathBuf::from("target/screenshots/gallery.png"),
         size: size(px(1080.), px(960.)),
         zed: false,

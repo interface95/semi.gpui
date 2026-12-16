@@ -54,6 +54,7 @@ mod type_samples;
 pub(crate) use navigation::Page;
 pub(crate) use themes::init_theme;
 
+use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::component::{
     ActiveTheme as _, IconName, StyledExt as _, TitleBar, WindowExt as _,
     button::{Button, ButtonVariants as _},
@@ -69,6 +70,7 @@ use std::collections::HashMap;
 pub struct Gallery {
     page: Page,
     menu_focus: FocusHandle,
+    menu_controls: FocusHandle,
     menu_expanded: bool,
     menu_scroll: ScrollHandle,
     icon_scroll: ScrollHandle,
@@ -163,6 +165,7 @@ impl Gallery {
         let gallery = Self {
             page,
             menu_focus: cx.focus_handle(),
+            menu_controls: cx.focus_handle().tab_stop(false),
             menu_expanded: true,
             menu_scroll: ScrollHandle::new(),
             icon_scroll: ScrollHandle::new(),
@@ -202,8 +205,7 @@ impl Gallery {
         div().flex_1().min_w_0().min_h_0().child(
             v_flex()
                 .size_full()
-                .p_2()
-                .pr_4()
+                .p_3()
                 .overflow_y_scrollbar()
                 .id(("gallery-page", self.page as usize))
                 .child(content),
@@ -211,11 +213,13 @@ impl Gallery {
     }
 
     fn page_header(&self, cx: &Context<Self>) -> Div {
+        let title = self.page.title(self.english_menu);
         h_flex()
-            .h(px(40.))
+            .h(px(48.))
             .flex_shrink_0()
             .gap_2()
-            .px_1()
+            .px_2()
+            .pt(px(1.))
             .border_b_1()
             .border_color(cx.theme().border)
             .child(
@@ -236,10 +240,17 @@ impl Gallery {
             )
             .child(
                 div()
+                    .id("page-title")
+                    .test_support()
+                    .role(Role::Heading)
+                    .aria_label(title.clone())
+                    .flex_1()
+                    .min_w_0()
+                    .text_ellipsis()
+                    .text_base()
                     .font_semibold()
-                    .child(self.page.title(self.english_menu)),
+                    .child(title),
             )
-            .child(div().flex_1())
             .child(themes::picker(cx))
     }
 }
@@ -266,7 +277,6 @@ impl Render for Gallery {
                         v_flex()
                             .flex_1()
                             .min_w_0()
-                            .pr_2()
                             .pb_2()
                             .bg(cx.theme().tokens.background.background)
                             .child(self.page_header(cx))
@@ -282,17 +292,19 @@ fn demo_group(header: impl IntoElement, content: impl IntoElement, cx: &App) -> 
         .w_full()
         .flex_shrink_0()
         .rounded(cx.theme().radius_lg)
+        .bg(cx.theme().background)
         .border_1()
         .border_color(cx.theme().border)
         .child(
             div()
-                .p_4()
+                .p(px(20.))
+                .line_height(px(20.))
                 .font_semibold()
                 .border_b_1()
                 .border_color(cx.theme().border)
                 .child(header),
         )
-        .child(div().p_4().child(content))
+        .child(div().p(px(20.)).child(content))
 }
 
 #[cfg(test)]

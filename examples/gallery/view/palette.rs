@@ -296,9 +296,8 @@ impl Gallery {
             .when(open && compact, |row| {
                 row.child(
                     div()
-                        .px_2()
-                        .pr_4()
-                        .pt_2()
+                        .px_3()
+                        .pt_3()
                         .flex_none()
                         .child(selected.details(true, cx)),
                 )
@@ -307,8 +306,8 @@ impl Gallery {
             .when(open && !compact, |row| {
                 row.child(
                     div()
-                        .pr_2()
-                        .pt_2()
+                        .pr_3()
+                        .pt_3()
                         .flex_none()
                         .child(selected.details(false, cx)),
                 )

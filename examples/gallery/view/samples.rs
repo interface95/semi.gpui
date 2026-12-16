@@ -23,7 +23,7 @@ impl Gallery {
             Page::Notification => self.render_notifications(cx),
             Page::Dialog => self.render_dialogs(cx),
             Page::Drawer => self.render_drawers(cx),
-            Page::Popover => self.render_popovers(cx),
+            Page::Popover => self.render_popovers(window, cx),
             Page::Tooltip => self.render_tooltips(cx),
             Page::DropdownMenu => self.render_dropdowns(cx),
             Page::DatePicker => self.render_date_picker(cx),
@@ -62,8 +62,8 @@ impl Gallery {
             | Page::PathIcon
             | Page::Flyout => self.render_type_samples(cx),
             Page::Icon => return self.resources.icon_browser(window, cx),
-            Page::Overview
-            | Page::AboutUs
+            Page::Overview => self.render_overview(window, cx),
+            Page::AboutUs
             | Page::Variables
             | Page::HighContrastTheme
             | Page::ThemeVariantScope

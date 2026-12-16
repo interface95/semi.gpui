@@ -142,6 +142,65 @@ fn catalog_resources_are_searchable_and_local_color_changes_stay_scoped(cx: &mut
 }
 
 #[gpui_kit::test]
+fn sidebar_results_can_be_entered_from_search_without_clicking_a_row(cx: &mut TestAppContext) {
+    with_page(cx, Page::Button, 760., 520., |w, cx| {
+        w.click("menu-search", cx);
+        w.input("calendar", cx);
+        w.press("down", cx);
+        assert_eq!(w.find("Calendar").selected(), Some(true));
+        w.press("down", cx);
+        assert_eq!(w.find("CalendarDatePicker").selected(), Some(true));
+        w.press("up", cx);
+        assert_eq!(w.find("Calendar").selected(), Some(true));
+        w.click("menu-search", cx);
+        w.press("escape", cx);
+        w.input("missing-123", cx);
+        w.press("down", cx);
+        assert_eq!(w.find("menu-search").focused(), Some(true));
+        w.press("escape", cx);
+        w.input("calendar", cx);
+        w.press("up", cx);
+        assert_eq!(w.find("CalendarDatePicker").selected(), Some(true));
+    });
+}
+
+#[gpui_kit::test]
+fn hidden_selection_still_leaves_a_keyboard_stop_in_filtered_menu(cx: &mut TestAppContext) {
+    with_page(cx, Page::Button, 1280., 820., |w, cx| {
+        w.click("menu-search", cx);
+        w.input("calendar", cx);
+        w.press("tab", cx);
+        assert_eq!(w.find("Calendar").focused(), Some(true));
+        assert_eq!(w.find("Calendar").selected(), Some(false));
+        w.press("down", cx);
+        assert_eq!(w.find("CalendarDatePicker").selected(), Some(true));
+    });
+}
+
+#[gpui_kit::test]
+fn search_and_page_toolbar_stay_aligned_in_both_menu_modes(cx: &mut TestAppContext) {
+    for (width, height) in [(1280., 820.), (760., 520.)] {
+        with_page(
+            cx,
+            Page::WindowCustomizationsPage,
+            width,
+            height,
+            |w, cx| {
+                for search in ["menu-search", "menu-search-button"] {
+                    let center = w.find(search).bounds().center().y;
+                    let picker = w.find("theme-picker").bounds();
+                    assert_eq!(center, w.find("menu-toggle").bounds().center().y);
+                    assert_eq!(center, picker.center().y);
+                    assert!(w.find("page-title").bounds().right() <= picker.left());
+                    assert!(picker.right() <= px(width - 8.));
+                    w.click("menu-toggle", cx);
+                }
+            },
+        );
+    }
+}
+
+#[gpui_kit::test]
 fn sidebar_uses_one_page_tab_stop_and_arrows_skip_hidden_pages(cx: &mut TestAppContext) {
     with_page(cx, Page::Button, 760., 520., |w, cx| {
         w.click("CheckBox", cx);
@@ -240,6 +299,183 @@ fn exact_search_wins_over_substrings_and_accepts_upstream_spacing() {
             assert_eq!(first_match(english), Some(page));
         }
     }
+}
+
+#[gpui_kit::test]
+fn overview_playground_links_progress_and_keeps_state(cx: &mut TestAppContext) {
+    use gpui_kit::component::ActiveTheme as _;
+    use gpui_kit::point;
+
+    with_page(cx, Page::Overview, 1280., 820., |w, cx| {
+        let slider = w.find_by_label("概览进度");
+        w.click_at(
+            slider.path().last().unwrap().clone(),
+            point(slider.bounds().size.width * 0.79, px(12.)),
+            cx,
+        );
+        for id in ["overview-bar", "overview-ring"] {
+            assert_eq!(w.find(id).numeric_value(), Some(80.));
+        }
+        w.click(("overview-tone", 3usize), cx);
+        assert_eq!(w.find(("overview-tone", 0usize)).checked(), Some(false));
+        assert_eq!(w.find(("overview-tone", 3usize)).checked(), Some(true));
+        let bar = w.find("overview-bar").bounds().scale(w.scale_factor());
+        assert!(w.painted_quads().iter().any(|q| {
+            q.bounds.left() == bar.left()
+                && q.bounds.center().y == bar.center().y
+                && q.background == cx.theme().success.into()
+        }));
+        w.click("overview-loading", cx);
+        assert_eq!(w.find("overview-bar").numeric_value(), None);
+        assert_eq!(w.find("overview-ring").numeric_value(), None);
+        w.click("overview-loading", cx);
+        w.click(("overview-platform", 1usize), cx);
+        w.click("overview-domain", cx);
+        w.input("semi", cx);
+        w.click("toggle-mode", cx);
+        w.click(("jump", Page::Palette as usize), cx);
+        w.click("Overview", cx);
+        assert_eq!(w.find("overview-domain").value(), Some("semi"));
+        assert_eq!(w.find(("overview-platform", 1usize)).checked(), Some(false));
+        assert_eq!(w.find("overview-ring").numeric_value(), Some(80.));
+    });
+}
+
+#[gpui_kit::test]
+fn overview_keyboard_jump_reopens_the_group_and_focuses_its_destination(cx: &mut TestAppContext) {
+    with_page(cx, Page::Overview, 1280., 820., |w, cx| {
+        w.click(("menu-section", 1usize), cx);
+        assert!(w.try_find("Palette").is_none());
+        let jump = ("jump", Page::Palette as usize);
+        for _ in 0..40 {
+            if w.find(jump).focused() == Some(true) {
+                break;
+            }
+            w.focus_next(cx);
+            w.render_frame(cx);
+        }
+        assert_eq!(w.find(jump).focused(), Some(true));
+        w.press("enter", cx);
+        assert_eq!(w.find("Palette").focused(), Some(true));
+        assert_eq!(w.find("Palette").selected(), Some(true));
+        w.press("down", cx);
+        assert_eq!(w.find("HighContrastTheme").selected(), Some(true));
+    });
+}
+
+#[gpui_kit::test]
+fn switching_the_sidebar_restores_focus_only_for_its_own_controls(cx: &mut TestAppContext) {
+    with_page(cx, Page::Overview, 1280., 820., |w, cx| {
+        w.click("menu-search", cx);
+        w.press("tab", cx);
+        assert_eq!(w.find(("menu-section", 0usize)).focused(), Some(true));
+        w.click("menu-toggle", cx);
+        assert_eq!(w.find("Overview").focused(), Some(true));
+        w.press("shift-tab", cx);
+        assert_eq!(w.find("menu-search-button").focused(), Some(true));
+        w.click("menu-toggle", cx);
+        assert_eq!(w.find("menu-search").focused(), Some(true));
+        w.input("no-match-in-the-menu", cx);
+        w.click("menu-toggle", cx);
+        assert_eq!(w.find("Overview").focused(), Some(true));
+        w.click("menu-toggle", cx);
+        assert_eq!(w.find("menu-search").focused(), Some(true));
+        assert_eq!(w.find("menu-search").value(), Some("no-match-in-the-menu"));
+        w.click("overview-domain", cx);
+        w.click("menu-toggle", cx);
+        assert_eq!(w.find("overview-domain").focused(), Some(true));
+    });
+}
+
+#[gpui_kit::test]
+fn overview_wraps_at_minimum_width_and_has_a_usable_palette_link(cx: &mut TestAppContext) {
+    with_page(cx, Page::Overview, 760., 520., |w, cx| {
+        let palette = w.find(("jump", Page::Palette as usize));
+        assert!(palette.visible());
+        let preview = w.find("overview-domain").bounds();
+        assert!(preview.left() > px(224.) && preview.right() <= px(752.));
+        assert!(preview.top() > w.find(("overview-tone", 5usize)).bounds().bottom());
+        w.click("menu-toggle", cx);
+        assert!(w.find("overview-domain").bounds().right() <= px(752.));
+        w.click(("jump", Page::Palette as usize), cx);
+        assert_eq!(w.find("menu-toggle").expanded(), Some(false));
+        assert_eq!(w.find("Palette").selected(), Some(true));
+        assert!(w.find("Palette").visible());
+    });
+}
+
+#[gpui_kit::test]
+fn buttons_and_single_line_fields_share_the_three_semi_heights(cx: &mut TestAppContext) {
+    let heights = [24., 32., 40.];
+    with_page(cx, Page::TextBox, 1280., 820., |w, ax| {
+        for (index, height) in heights.into_iter().enumerate() {
+            assert_eq!(
+                w.find(("text-size", index)).bounds().size.height,
+                px(height)
+            );
+        }
+        w.click("ComboBox", ax);
+        for (id, height) in ["combo-small", "combo-medium", "combo-large"]
+            .into_iter()
+            .zip(heights)
+        {
+            assert_eq!(w.find(id).bounds().size.height, px(height));
+        }
+        w.click("Button", ax);
+        for (i, (id, height)) in ["size-small", "size-medium", "size-large"]
+            .into_iter()
+            .zip(heights)
+            .enumerate()
+        {
+            assert_eq!(w.find(id).bounds().size.height, px(height));
+            assert_eq!(
+                w.find(("size-icon", i)).bounds().size,
+                gpui_kit::size(px(height), px(height))
+            );
+        }
+    });
+}
+
+#[gpui_kit::test]
+fn semantic_outlines_retain_their_color_on_hover(cx: &mut TestAppContext) {
+    use gpui_kit::component::ActiveTheme as _;
+    with_page(cx, Page::Button, 1280., 820., |w, cx| {
+        for _ in 0..2 {
+            for (i, border) in [
+                (1usize, cx.theme().border),
+                (4, cx.theme().success),
+                (5, cx.theme().warning),
+                (6, cx.theme().danger),
+            ] {
+                let id = ("Outline", i);
+                w.hover(id, cx);
+                let bounds = w.find(id).bounds().scale(w.scale_factor());
+                assert!(
+                    w.painted_quads()
+                        .iter()
+                        .any(|q| q.bounds == bounds && q.border_color == border),
+                    "outline {i}"
+                );
+            }
+            w.click("toggle-mode", cx);
+        }
+    });
+}
+
+#[gpui_kit::test]
+fn gallery_group_uses_the_demo_padding_and_button_rhythm(cx: &mut TestAppContext) {
+    with_page(cx, Page::Button, 1280., 820., |w, _| {
+        let light = w.find(("Light", 0usize)).bounds();
+        let solid = w.find(("Solid", 0usize)).bounds();
+        assert_eq!(
+            light.left() - w.find("menu-toggle").bounds().left(),
+            px(25.)
+        );
+        assert_eq!(light.size.height, px(32.));
+        assert_eq!(solid.top() - light.bottom(), px(16.));
+        assert_eq!(w.find("size-large").bounds().size.height, px(40.));
+        assert_eq!(w.find("size-small").bounds().size.height, px(24.));
+    });
 }
 
 #[gpui_kit::test]
