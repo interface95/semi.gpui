@@ -52,7 +52,12 @@ fn choice_surfaces_follow_the_current_theme(cx: &mut TestAppContext) {
                     .checked(true)
                     .segment(size, cx);
                 assert_eq!(segment.style().padding.top, Some(px(padding).into()));
-                assert_eq!(segment.style().background, Some(theme.background.into()));
+                let selected = if theme.is_dark() {
+                    theme.popover
+                } else {
+                    theme.background
+                };
+                assert_eq!(segment.style().background, Some(selected.into()));
             }
         }
     });

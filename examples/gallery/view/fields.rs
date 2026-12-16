@@ -155,12 +155,8 @@ impl Gallery {
             |(index, ((size, label), state))| {
                 slot(
                     136.,
-                    Filled::new(
-                        Input::new(state)
-                            .id(("text-size", index))
-                            .aria_label(label)
-                            .with_size(size),
-                    ),
+                    Filled::new(Input::new(state).id(("text-size", index)).aria_label(label))
+                        .single_line_size(size),
                 )
             },
         ));
@@ -238,9 +234,9 @@ impl Gallery {
                         Select::new(state)
                             .id(id)
                             .accessibility_label(label)
-                            .placeholder(label)
-                            .with_size(size),
-                    ),
+                            .placeholder(label),
+                    )
+                    .single_line_size(size),
                 )
             },
         ));

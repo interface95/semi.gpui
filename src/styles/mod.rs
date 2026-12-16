@@ -1,6 +1,17 @@
 //! Semi 的字重和布局密度。通用间距和圆角直接沿用 GPUI Kit 的主题值。
 
-use gpui_kit::{FontWeight, Pixels, px};
+use gpui_kit::{FontWeight, Pixels, component::Size, px};
+
+/// 单行表单控件和按钮采用相同高度。保留 Kit 的特小号和自定义高度。
+pub(crate) fn control_height(size: Size) -> Pixels {
+    match size {
+        Size::XSmall => px(20.),
+        Size::Small => px(24.),
+        Size::Medium => px(32.),
+        Size::Large => px(40.),
+        Size::Size(height) => height,
+    }
+}
 
 /// 操作按钮和选中项的字重。
 pub const EMPHASIS: FontWeight = FontWeight::SEMIBOLD;

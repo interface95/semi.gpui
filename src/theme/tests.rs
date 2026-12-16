@@ -262,6 +262,52 @@ fn one_preserves_zed_surfaces_and_toggles_independently_of_semi(cx: &mut TestApp
 }
 
 #[gpui_kit::test]
+fn table_selection_survives_the_kit_alpha_limit(cx: &mut TestAppContext) {
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        init(cx);
+        for name in [LIGHT, DARK, super::CONTRAST_LIGHT, super::CONTRAST_DARK] {
+            let t = super::preview(name, cx).unwrap();
+            let selected = t.table.blend(t.table_active);
+            let hover = t.table.blend(t.table_hover);
+            assert_eq!(t.table_active, t.list_active);
+            // 暗色的悬停底比选中底更亮，选中态通过蓝色而非亮度顺序区分。
+            assert!(
+                super::colors::contrast(t.table, selected) >= if t.is_dark() { 1.3 } else { 1.1 },
+                "{name} 选中态过淡"
+            );
+            assert!(
+                selected.to_rgb().b - selected.to_rgb().r
+                    > hover.to_rgb().b - hover.to_rgb().r + 0.05,
+                "{name} 选中态应与悬停态区分"
+            );
+            assert!(super::colors::contrast(t.foreground, selected) > 4.5);
+        }
+    });
+}
+
+#[gpui_kit::test]
+fn semantic_states_are_consistent_across_dark_controls(cx: &mut TestAppContext) {
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        init(cx);
+        for name in [DARK, super::CONTRAST_DARK] {
+            let t = super::preview(name, cx).unwrap();
+            assert_eq!(t.info_hover, t.button_info_hover);
+            assert_eq!(t.info_active, t.button_info_active);
+            assert_eq!(t.success_hover, t.button_success_hover);
+            assert_eq!(t.success_active, t.button_success_active);
+            assert_eq!(t.warning_hover, t.button_warning_hover);
+            assert_eq!(t.warning_active, t.button_warning_active);
+            assert_eq!(t.danger_hover, t.button_danger_hover);
+            assert_eq!(t.danger_active, t.button_danger_active);
+            assert_ne!(t.popover, t.background);
+            assert!(super::colors::contrast(t.popover, t.popover_foreground) >= 4.5);
+        }
+    });
+}
+
+#[gpui_kit::test]
 fn table_surfaces_share_list_selection_and_theme_chrome(cx: &mut TestAppContext) {
     cx.update(|cx| {
         gpui_kit::init(cx);
@@ -271,11 +317,18 @@ fn table_surfaces_share_list_selection_and_theme_chrome(cx: &mut TestAppContext)
             for _ in 0..2 {
                 let theme = cx.theme();
                 assert_eq!(theme.table, theme.background);
-                assert_eq!(theme.table_head, theme.secondary);
-                assert_eq!(theme.table_head_foreground, theme.foreground);
+                if light == LIGHT {
+                    assert_eq!(theme.table_head, theme.table);
+                    assert_eq!(theme.table_head_foreground, theme.muted_foreground);
+                    assert_ne!(theme.table_even, theme.table_hover);
+                    assert_ne!(theme.table_even, theme.table);
+                } else {
+                    assert_eq!(theme.table_head, theme.secondary);
+                    assert_eq!(theme.table_head_foreground, theme.foreground);
+                    assert_eq!(theme.table_even, theme.muted);
+                }
                 assert_eq!(theme.table_foot, theme.secondary);
                 assert_eq!(theme.table_foot_foreground, theme.foreground);
-                assert_eq!(theme.table_even, theme.muted);
                 assert_eq!(theme.table_row_border, theme.border);
                 assert_eq!(theme.table_active, theme.list_active);
                 assert_eq!(theme.table_active_border, theme.list_active_border);

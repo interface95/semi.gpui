@@ -3,6 +3,28 @@ use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{Role, TestAppContext, VisualTestContext, px};
 
 #[gpui_kit::test]
+fn radio_hover_highlights_only_the_target_indicator(cx: &mut TestAppContext) {
+    use gpui_kit::component::ActiveTheme as _;
+    with_gallery(cx, 1280., 820., |w, cx| {
+        w.click("RadioButton", cx);
+        for target in ["小", "中"] {
+            w.hover(target, cx);
+            let row = w.find(target).bounds().scale(w.scale_factor());
+            let mark = px(16.).scale(w.scale_factor());
+            assert!(
+                w.painted_quads().iter().any(|q| {
+                    q.bounds.left() == row.left()
+                        && q.bounds.size.width == mark
+                        && q.bounds.center().y == row.center().y
+                        && q.border_color == cx.theme().primary_hover
+                }),
+                "{target} 悬停时应改变标记描边"
+            );
+        }
+    });
+}
+
+#[gpui_kit::test]
 fn selecting_every_platform_excludes_disabled_cards_and_tracks_mixed_state(
     cx: &mut TestAppContext,
 ) {

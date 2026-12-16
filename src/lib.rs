@@ -61,14 +61,21 @@
 //!
 //! 用 [`Field`] 统一输入框、多行文本框和组合框的外观。[`Filled`] 保留原有填充式用法，
 //! 也可以用 [`FieldAppearance`] 选择描边或透明样式。
+//! 单行表单中，给 [`Field::single_line_size`]、[`ButtonAppearance::apply_sized`] 和
+//! [`ButtonAppearance::apply_icon`] 传入相同的 `Size`，三档高度分别为 24、32、40px。
 //!
 //! ```no_run
-//! use gpui_kit::component::input::{Input, InputState};
+//! use gpui_kit::component::{Size, button::Button, h_flex, input::{Input, InputState}};
 //! use gpui_kit::*;
-//! use gpui_semi::{Field, FieldAppearance, Filled};
+//! use gpui_semi::{ButtonAppearance, ButtonKind, Field, FieldAppearance, Filled};
 //!
-//! fn name_field(state: &Entity<InputState>) -> impl IntoElement {
-//!     Filled::new(Input::new(state))
+//! fn name_form(state: &Entity<InputState>, cx: &App) -> impl IntoElement {
+//!     let size = Size::Large;
+//!     let field = Filled::new(Input::new(state)).single_line_size(size);
+//!     let save = ButtonAppearance::Solid.apply_sized(
+//!         Button::new("save").label("保存"), ButtonKind::Primary, size, cx,
+//!     );
+//!     h_flex().gap_2().child(div().flex_1().child(field)).child(save)
 //! }
 //!
 //! fn outlined_field(state: &Entity<InputState>) -> impl IntoElement {

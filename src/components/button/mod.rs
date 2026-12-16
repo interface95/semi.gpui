@@ -3,13 +3,18 @@
 //! [`ButtonKind`] 决定语义色，[`ButtonAppearance`] 决定底色、描边和交互状态。
 //! 也可以通过 [`SemiButton`] 单独设置外观，沿用控件原本的内边距。
 
-use crate::{styles::EMPHASIS, theme::ControlColors};
+use crate::{
+    styles::{EMPHASIS, control_height},
+    theme::ControlColors,
+};
 use gpui_kit::component::button::{
     Button, ButtonCustomVariant, ButtonVariants as _, DropdownButton,
 };
-use gpui_kit::component::{ActiveTheme as _, Colorize as _, Disableable as _, Theme};
+use gpui_kit::component::{
+    ActiveTheme as _, Colorize as _, Disableable as _, Sizable as _, Size, Theme,
+};
 use gpui_kit::prelude::FluentBuilder as _;
-use gpui_kit::{App, Hsla, Styled as _, px};
+use gpui_kit::{App, BoxShadow, Hsla, Styled as _, px};
 
 /// Semi 的按钮类型，决定按钮的语义色。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -47,6 +52,13 @@ impl ButtonKind {
             .hover(colors.hover)
             .active(colors.active)
     }
+
+    fn outline_color(self, theme: &Theme) -> Hsla {
+        match self {
+            Self::Success | Self::Warning | Self::Danger => self.text_color(theme),
+            _ => theme.border,
+        }
+    }
 }
 
 /// Semi 标准按钮的外观。配合 [`ButtonKind`] 可在运行时切换同一组按钮的样式。
@@ -64,35 +76,61 @@ pub enum ButtonAppearance {
 }
 
 impl ButtonAppearance {
-    /// 给文字按钮应用标准间距和配色。图标按钮可用 [`SemiButton`] 保留尺寸。
+    /// 给文字按钮应用标准间距和配色，保留调用方设置的高度。
     pub fn apply(self, button: Button, kind: ButtonKind, cx: &App) -> Button {
-        let theme = cx.theme();
-        let padding = theme.spacing_tokens().md;
+        self.apply_padded(button, kind, cx.theme().spacing_tokens().md, cx)
+    }
+
+    /// 文字按钮的三个标准高度分别为 24、32 和 40px。分割按钮的箭头继承同一高度。
+    pub fn apply_sized(self, button: Button, kind: ButtonKind, size: Size, cx: &App) -> Button {
+        let padding = match size {
+            Size::XSmall => px(4.),
+            Size::Small => px(6.),
+            Size::Large => px(16.),
+            _ => cx.theme().spacing_tokens().md,
+        };
+        // Kit 的 Large 和 Medium 共用 32px，箭头只读取按钮尺寸，不读取显式高度。
+        let height = control_height(size);
+        let size = if size == Size::Large {
+            Size::Size(height)
+        } else {
+            size
+        };
+        let button = button.with_size(size).h(height);
+        self.apply_padded(button, kind, padding, cx)
+    }
+
+    fn apply_padded(
+        self,
+        button: Button,
+        kind: ButtonKind,
+        padding: gpui_kit::Pixels,
+        cx: &App,
+    ) -> Button {
         match self {
             Self::Light => button.light(kind, cx).px(padding),
             Self::Solid => button.solid(kind, cx).px(padding),
             Self::Borderless => button.borderless(kind, cx).px(padding),
-            Self::Outline => {
-                let border = match kind {
-                    ButtonKind::Success | ButtonKind::Warning | ButtonKind::Danger => {
-                        kind.text_color(theme)
-                    }
-                    _ => theme.border,
-                };
-                // 描边占用一像素，扣掉它以保持按钮总宽度。
-                button
-                    .outlined(kind, cx)
-                    .px(padding - px(1.))
-                    .bg(theme.transparent)
-                    .border_color(border)
-            }
+            Self::Outline => button.outlined(kind, cx).px(padding - px(1.)),
         }
+    }
+
+    /// 方形图标按钮。由调用方设置图标和无障碍名称。
+    pub fn apply_icon(self, button: Button, kind: ButtonKind, size: Size, cx: &App) -> Button {
+        // 只改变点击区域，避免 Kit 将自定义高度的 75% 当成图标尺寸。
+        self.apply(button.with_size(Size::Medium), kind, cx)
+            .size(control_height(size))
+            .px_0()
     }
 
     /// 应用标准外观并禁用按钮，实色按钮使用中性填充。
     pub fn apply_disabled(self, button: Button, kind: ButtonKind, cx: &App) -> Button {
         self.apply(button, kind, cx)
             .disabled(true)
+            .text_color(cx.theme().muted_foreground)
+            .when(self == Self::Outline, |button| {
+                button.border_color(cx.theme().border)
+            })
             .when(self == Self::Solid, |button| {
                 button.bg(ControlColors::filled(cx.theme()).background)
             })
@@ -110,7 +148,19 @@ impl ButtonAppearance {
         split
             .rounded(theme.radius)
             .bg(fill)
-            .when(self == Self::Outline, |split| split.outline())
+            .when(self == Self::Outline, |split| {
+                // Kit 的 outline 会把箭头染色并冲淡边框。两侧共享透明底和一圈不占布局的内描边。
+                let ink = theme.foreground;
+                let variant = ButtonCustomVariant::new(cx)
+                    .foreground(kind.text_color(theme))
+                    .hover(ink.opacity(if theme.is_dark() { 0.12 } else { 0.05 }))
+                    .active(ink.opacity(if theme.is_dark() { 0.16 } else { 0.08 }));
+                split.custom(variant).shadow(vec![
+                    BoxShadow::new(px(0.), px(0.), kind.outline_color(theme))
+                        .spread_radius(px(1.))
+                        .inset(),
+                ])
+            })
     }
 }
 
@@ -133,8 +183,7 @@ pub trait SemiButton: Sized {
 
     /// 实色按钮：语义色做底，用于页面上最主要的操作。
     ///
-    /// [`ButtonKind::Tertiary`] 的禁用态和 Semi 有出入：底色保持深灰，只有文字变淡。
-    /// 组件库没有与它对应的自带变体，禁用时的底色无法单独指定。
+    /// 需要禁用态的中性填充时使用 [`ButtonAppearance::apply_disabled`]。
     fn solid(self, kind: ButtonKind, cx: &App) -> Self;
 
     /// 无边框按钮：常态只有语义色文字，悬停时才出现浅灰底。
@@ -173,6 +222,8 @@ impl SemiButton for Button {
                         .active(base.mix_oklab(theme.foreground, 0.7)),
                 )
                 .bg(base)
+                // Kit 的禁用前景也来自 muted_foreground，直接 disabled 时避免同色。
+                .text_color(theme.background)
             }
         };
 
@@ -186,10 +237,21 @@ impl SemiButton for Button {
 
     fn outlined(self, kind: ButtonKind, cx: &App) -> Self {
         let theme = cx.theme();
-        let variant = kind.variant(ControlColors::borderless(theme), cx);
-        self.custom(variant.color(theme.border))
-            .border_1()
-            .font_weight(EMPHASIS)
+        let border = kind.outline_color(theme);
+        // Kit 从变体读取悬停和按下态的边框，常态和交互态必须使用同一语义色。
+        self.custom(
+            kind.variant(ControlColors::borderless(theme), cx)
+                .color(border),
+        )
+        .bg(theme.transparent)
+        // 分割按钮的主操作与外框重合，先按主题底色合成，避免半透明描边叠深。
+        .border_color(if border.a == 0. {
+            border
+        } else {
+            theme.background.blend(border)
+        })
+        .border_1()
+        .font_weight(EMPHASIS)
     }
 }
 

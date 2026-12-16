@@ -5,9 +5,19 @@ use gpui_kit::base::{Checkbox, Radio};
 use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Sizable as _, Size};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
-    App, Div, ElementId, InteractiveElement as _, IntoElement, ParentElement, SharedString,
+    App, BoxShadow, ElementId, InteractiveElement as _, IntoElement, ParentElement, SharedString,
     StatefulInteractiveElement, Styled, div, px,
 };
+
+fn focus_outline(cx: &App) -> Vec<BoxShadow> {
+    vec![BoxShadow {
+        spread_radius: px(2.),
+        color: cx.theme().ring,
+        offset: Default::default(),
+        blur_radius: px(0.),
+        inset: false,
+    }]
+}
 
 /// 受控选择项。每次渲染时传入选中状态，再给返回的控件绑定 `on_change`。
 /// 单选项应放在 [`gpui_kit::base::RadioGroup`] 中，由组处理方向键和 Tab 顺序。
@@ -59,6 +69,7 @@ impl ChoiceItem {
     pub fn radio(self, cx: &App) -> Radio {
         let theme = cx.theme();
         self.base_radio()
+            .group("semi-choice")
             .flex()
             .items_center()
             .gap(theme.spacing_tokens().sm)
@@ -69,8 +80,8 @@ impl ChoiceItem {
             })
             .when(!self.disabled, |item| {
                 item.cursor_pointer()
-                    .hover(|s| s.text_color(theme.primary_hover))
-                    .focus_visible(|s| s.text_color(theme.primary).underline())
+                    .rounded(theme.radius)
+                    .focus_visible(|s| s.shadow(focus_outline(cx)))
             })
             .child(self.mark(true, cx))
             .child(self.label)
@@ -103,14 +114,19 @@ impl ChoiceItem {
             .font_weight(EMPHASIS)
             .text_color(theme.muted_foreground)
             .when(self.checked, |item| {
-                item.bg(theme.background).text_color(theme.primary)
+                item.bg(if theme.is_dark() {
+                    theme.popover
+                } else {
+                    theme.background
+                })
+                .text_color(theme.primary)
             })
             .when(self.disabled, |item| {
                 item.text_color(theme.muted_foreground.opacity(0.55))
             })
             .when(!self.disabled, |item| {
                 item.cursor_pointer()
-                    .focus_visible(|s| s.text_color(theme.primary).underline())
+                    .focus_visible(|s| s.shadow(focus_outline(cx)))
                     .when(!self.checked, |item| {
                         item.hover(|s| s.bg(theme.secondary_hover))
                     })
@@ -132,6 +148,7 @@ impl ChoiceItem {
         let theme = cx.theme();
         let spacing = theme.spacing_tokens();
         item.flex_none()
+            .group("semi-choice")
             .flex()
             .items_center()
             .gap(spacing.sm)
@@ -154,7 +171,7 @@ impl ChoiceItem {
             })
             .when(!self.disabled, |item| {
                 item.cursor_pointer()
-                    .focus_visible(|s| s.border_color(theme.ring).underline())
+                    .focus_visible(|s| s.shadow(focus_outline(cx)))
                     .when(self.checked, |item| {
                         item.hover(|s| s.border_color(theme.primary_hover))
                             .active(|s| s.border_color(theme.primary_active))
@@ -168,9 +185,10 @@ impl ChoiceItem {
             .child(self.label)
     }
 
-    fn mark(&self, radio: bool, cx: &App) -> Div {
+    fn mark(&self, radio: bool, cx: &App) -> impl IntoElement + use<> {
         let theme = cx.theme();
         div()
+            .id("indicator")
             .size(px(16.))
             .flex_none()
             .flex()
@@ -184,6 +202,22 @@ impl ChoiceItem {
                 theme.radius.min(px(4.))
             })
             .when(self.disabled, |mark| mark.opacity(0.45))
+            .when(!self.disabled, |mark| {
+                mark.group_hover("semi-choice", |s| {
+                    s.border_color(theme.primary_hover).bg(if self.checked {
+                        theme.primary_hover
+                    } else {
+                        theme.secondary
+                    })
+                })
+                .group_active("semi-choice", |s| {
+                    s.border_color(theme.primary_active).bg(if self.checked {
+                        theme.primary_active
+                    } else {
+                        theme.secondary_hover
+                    })
+                })
+            })
             .when(self.checked, |mark| {
                 mark.bg(theme.primary)
                     .border_color(theme.primary)

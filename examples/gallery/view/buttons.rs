@@ -2,7 +2,7 @@
 
 use super::{Gallery, demo_group};
 use gpui_kit::component::{
-    ActiveTheme as _, Disableable as _, Sizable as _, StyledExt as _, WindowExt as _,
+    ActiveTheme as _, Disableable as _, Size, StyledExt as _, WindowExt as _,
     button::{Button, ButtonVariants as _, DropdownButton},
     h_flex,
     menu::{DropdownMenu as _, PopupMenu, PopupMenuItem},
@@ -162,17 +162,36 @@ fn disabled_buttons(cx: &App) -> Div {
 }
 
 fn sizes(cx: &App) -> Div {
-    let primary = |id: &'static str| Button::new(id).light(ButtonKind::default(), cx);
+    let sizes = [
+        ("size-large", Size::Large, "Large"),
+        ("size-medium", Size::Medium, "Default"),
+        ("size-small", Size::Small, "Small"),
+    ];
     wrap()
-        .child(
-            primary("size-large")
-                .large()
-                .h(px(40.))
-                .px_4()
-                .label("Large"),
+        .children(sizes.map(|(id, size, label)| {
+            Appearance::Light.apply_sized(
+                Button::new(id).label(label),
+                ButtonKind::Primary,
+                size,
+                cx,
+            )
+        }))
+        .children(
+            sizes
+                .into_iter()
+                .rev()
+                .enumerate()
+                .map(|(i, (_, size, label))| {
+                    Appearance::Light.apply_icon(
+                        Button::new(("size-icon", i))
+                            .icon(SemiIcon::Search)
+                            .tooltip(format!("搜索 · {label}")),
+                        ButtonKind::Primary,
+                        size,
+                        cx,
+                    )
+                }),
         )
-        .child(primary("size-medium").px_3().label("Default"))
-        .child(primary("size-small").small().px(px(6.)).label("Small"))
 }
 
 fn colorful(cx: &App) -> Div {

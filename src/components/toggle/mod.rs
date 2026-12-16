@@ -120,7 +120,13 @@ impl RenderOnce for ToggleSwitch {
             .read(cx)
             .clone();
         let (width, height, knob) = self.size.dimensions();
-        let inset = (height - knob) / 2.;
+        // 绝对定位以描边内侧为原点。停用的关闭态多一圈 1px 描边。
+        let border = px(if self.disabled && !self.checked {
+            1.
+        } else {
+            0.
+        });
+        let inset = (height - knob) / 2. - border;
         let blocked = self.disabled || self.loading;
         let rtl = LayoutDirection::global(cx).is_rtl();
         let to_right = self.checked != rtl;
@@ -132,6 +138,13 @@ impl RenderOnce for ToggleSwitch {
             cx,
         );
         let theme = cx.theme();
+        let thumb_color =
+            if !self.checked && theme.is_dark() && theme.switch_thumb == theme.background {
+                // 高对比度暗色中，亮色轨道上的黑色滑块在关闭后会与黑底重合。
+                theme.foreground
+            } else {
+                theme.switch_thumb
+            };
         let (fill, hover, pressed, foreground) = if self.checked {
             (
                 theme.success,
@@ -160,9 +173,7 @@ impl RenderOnce for ToggleSwitch {
             .top(inset)
             .size(knob)
             .rounded_full()
-            .when(!self.loading, |thumb| {
-                thumb.bg(theme.switch_thumb).shadow_sm()
-            })
+            .when(!self.loading, |thumb| thumb.bg(thumb_color).shadow_sm())
             .when(self.loading, |thumb| {
                 if cx.reduce_motion() {
                     thumb.child(
@@ -182,11 +193,18 @@ impl RenderOnce for ToggleSwitch {
             .rounded_full()
             .bg(if self.loading { hover } else { fill })
             .when(self.disabled, |track| {
-                if self.checked || self.accent {
+                if self.checked {
                     track.bg(fill.opacity(0.4))
                 } else {
+                    let background = if self.accent {
+                        theme
+                            .danger
+                            .opacity(if theme.is_dark() { 0.2 } else { 0.08 })
+                    } else {
+                        theme.transparent
+                    };
                     track
-                        .bg(theme.transparent)
+                        .bg(background)
                         .border_1()
                         .border_color(theme.secondary_hover)
                 }
@@ -207,7 +225,8 @@ impl RenderOnce for ToggleSwitch {
                     track.child(
                         div()
                             .absolute()
-                            .left(if to_right { px(0.) } else { width / 2. })
+                            .top(-border)
+                            .left(if to_right { px(0.) } else { width / 2. } - border)
                             .w(width / 2.)
                             .h(height)
                             .flex()
@@ -235,6 +254,7 @@ impl RenderOnce for ToggleSwitch {
             .flex_row_dir(cx)
             .items_center()
             .gap_2()
+            .when(!blocked, |control| control.cursor_pointer())
             .when(blocked, |control| {
                 control
                     .cursor_not_allowed()

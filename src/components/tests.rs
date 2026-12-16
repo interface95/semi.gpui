@@ -14,6 +14,7 @@ struct Controls {
     enabled: Entity<InputState>,
     disabled: Entity<InputState>,
     outlined: Entity<InputState>,
+    disabled_outline: Entity<InputState>,
     plain: Entity<InputState>,
 }
 
@@ -27,10 +28,22 @@ impl Render for Controls {
                     .selected(true),
             )
             .child(NavigationItem::new("search", IconName::Search, "搜索").collapsed(true))
-            .child(Filled::new(Input::new(&self.enabled).id("enabled")))
+            .child(
+                Filled::new(Input::new(&self.enabled).id("enabled"))
+                    .single_line_size(gpui_kit::component::Size::Large),
+            )
             .child(
                 Field::new(Input::new(&self.outlined).id("outlined"))
                     .appearance(FieldAppearance::Bordered),
+            )
+            .child(
+                Field::new(
+                    Input::new(&self.disabled_outline)
+                        .id("disabled-outline")
+                        .disabled(true),
+                )
+                .appearance(FieldAppearance::Bordered)
+                .disabled(true),
             )
             .child(
                 Field::new(Input::new(&self.plain).id("plain")).appearance(FieldAppearance::Plain),
@@ -49,9 +62,10 @@ fn controls_use_the_hosts_current_colors_without_gallery_state(cx: &mut TestAppC
         crate::init(cx);
         cx.set_reduce_motion(true);
     });
-    let handle = cx.open_window(size(px(320.), px(240.)), |window, cx| {
+    let handle = cx.open_window(size(px(320.), px(320.)), |window, cx| {
         let controls = cx.new(|cx| Controls {
             outlined: cx.new(|cx| InputState::new(window, cx)),
+            disabled_outline: cx.new(|cx| InputState::new(window, cx)),
             plain: cx.new(|cx| InputState::new(window, cx)),
             enabled: cx.new(|cx| InputState::new(window, cx)),
             disabled: cx.new(|cx| InputState::new(window, cx)),
@@ -69,6 +83,7 @@ fn controls_use_the_hosts_current_colors_without_gallery_state(cx: &mut TestAppC
         assert_eq!(window.find("search").label(), Some("搜索"));
         assert_eq!(window.find("search").selected(), Some(false));
         assert_eq!(window.find("search").description(), None);
+        assert_eq!(window.find("enabled").bounds().size.height, px(40.));
 
         let outlined = window
             .find("outlined")
@@ -80,15 +95,52 @@ fn controls_use_the_hosts_current_colors_without_gallery_state(cx: &mut TestAppC
                 .iter()
                 .any(|quad| { quad.bounds == outlined && quad.border_color == cx.theme().input })
         );
+        window.hover("outlined", cx);
+        assert!(
+            window.painted_quads().iter().any(|quad| {
+                quad.bounds == outlined && quad.border_color == cx.theme().primary_hover
+            }),
+            "描边输入框在悬停时应当强化边框"
+        );
+        window.click("outlined", cx);
+        assert!(
+            window
+                .painted_quads()
+                .iter()
+                .any(|quad| { quad.bounds == outlined && quad.border_color == cx.theme().ring }),
+            "聚焦时应由输入控件绘制焦点框"
+        );
+        assert_eq!(
+            window
+                .find("outlined")
+                .bounds()
+                .scale(window.scale_factor()),
+            outlined
+        );
         window.hover("plain", cx);
         let plain = window.find("plain").bounds().scale(window.scale_factor());
         assert!(!window.painted_quads().iter().any(|quad| {
             quad.bounds == plain && quad.background == cx.theme().secondary_hover.into()
         }));
 
+        window.hover("disabled-outline", cx);
+        let disabled = window
+            .find("disabled-outline")
+            .bounds()
+            .scale(window.scale_factor());
+        assert!(
+            window
+                .painted_quads()
+                .iter()
+                .any(|quad| { quad.bounds == disabled && quad.border_color == cx.theme().input })
+        );
+        assert!(!window.painted_quads().iter().any(|quad| {
+            quad.bounds == disabled && quad.border_color == cx.theme().primary_hover
+        }));
+
         for (id, fill) in [
             ("enabled", cx.theme().secondary_hover),
-            ("disabled", cx.theme().secondary),
+            ("disabled", cx.theme().secondary.opacity(0.4)),
         ] {
             window.hover(id, cx);
             let bounds = window.find(id).bounds().scale(window.scale_factor());
