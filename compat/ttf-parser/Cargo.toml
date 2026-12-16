@@ -1,0 +1,13 @@
+[package]
+name = "ttf-parser"
+version = "0.25.1+semi"
+edition = "2024"
+license = "MIT"
+publish = false
+description = "Skrifa adapter for GPUI 0.3's SVG fallback and color glyph checks"
+
+[dependencies]
+skrifa = { version = "0.50", default-features = false, features = ["std"] }
+
+[dev-dependencies]
+font-test-data = "0.10.2"

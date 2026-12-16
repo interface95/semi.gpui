@@ -1,0 +1,14 @@
+[package]
+name = "ashpd"
+version = "0.13.13+semi"
+edition = "2024"
+license = "MIT"
+publish = false
+description = "Forward GPUI Base's reduced-motion settings to ashpd 0.14"
+
+[features]
+async-io = ["portal/async-io"]
+settings = ["portal/settings"]
+
+[dependencies]
+portal = { package = "ashpd", version = "0.14.3", default-features = false }

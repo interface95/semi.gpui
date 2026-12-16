@@ -11,6 +11,10 @@ keywords = ["gpui", "semi", "theme", "ui"]
 categories = ["gui"]
 exclude = ["/skills/", "/scripts/", "/.github/"]
 
+[workspace]
+members = ["compat/ttf-parser"]
+exclude = ["compat/ashpd", "compat/paste"]
+
 [[example]]
 name = "gallery"
 test = true
@@ -22,3 +26,18 @@ jiff = { version = "1.1", default-features = false, features = ["std"] }
 [dev-dependencies]
 # 测试和截图示例要用 `#[gpui_kit::test]` 与离屏渲染，需要这个 feature。
 gpui-kit = { version = "1.0.0", features = ["test-support"] }
+
+# GPUI Kit 1.0 固定 GPUI 0.3.0。四个入口必须来自同一修订，避免出现两套 GPUI 类型。
+# 该修订已升级 AccessKit 与 ashpd，且仍可与 Kit 的可选 gpui-fast 后端一起解析。
+[patch.crates-io]
+gpui = { git = "https://github.com/zed-industries/gpui", rev = "6120633243ce027e4ce908865e8e4dccdea46853" }
+gpui_platform = { git = "https://github.com/zed-industries/gpui", rev = "6120633243ce027e4ce908865e8e4dccdea46853" }
+gpui_platform_web = { git = "https://github.com/zed-industries/gpui", rev = "6120633243ce027e4ce908865e8e4dccdea46853" }
+gpui_sum_tree = { git = "https://github.com/zed-industries/gpui", rev = "6120633243ce027e4ce908865e8e4dccdea46853" }
+# Nexaccess 0.3.2 的 AccessKit Unix 适配层使用 zbus 6，保留 AT-SPI。
+accesskit_unix = { git = "https://github.com/thirawat27/nexaccess", rev = "409705c397115efbeb7d8062df841d1287a2017b" }
+# 与 fontdb 0.24.0 相同的源码，仍满足 cosmic-text 0.19 的 0.23 版本约束。
+fontdb = { git = "https://github.com/RazrFalcon/fontdb", rev = "cfdeae0fdb5c82c1b446263522bfdb16352de19b" }
+ashpd = { path = "compat/ashpd" }
+paste = { path = "compat/paste" }
+ttf-parser = { path = "compat/ttf-parser" }

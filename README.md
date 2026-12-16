@@ -63,6 +63,8 @@ gpui-kit = "1.0.0"
 gpui-semi = { git = "https://github.com/interface95/semi.gpui" }
 ```
 
+要替换 GPUI Kit 间接引入的 5 个已停止维护的依赖，请在应用的工作区根目录[配置依赖补丁](#依赖审计)。
+
 ### 点击按钮切换明暗
 
 用下面的完整代码替换 `src/main.rs`，运行 `cargo run`。窗口中央的按钮会显示可切换到的模式。点击后，背景、文字、图标与按钮会一起更新。
@@ -763,16 +765,43 @@ cargo test --locked --lib icons::tests
 
 ### 运行检查
 
-在仓库根目录执行。`cargo test` 会运行库测试、Gallery 交互测试和文档示例，截图程序复用的视图测试可以单独运行。
+在仓库根目录执行。`cargo test --workspace` 会运行库测试、字体适配测试、Gallery 交互测试和文档示例，截图程序复用的视图测试可以单独运行。
 
 ```sh
 cargo fmt --all --check
 cargo build --locked --lib
-cargo test --locked
+cargo test --workspace --locked
 cargo test --locked --example screenshot
-cargo clippy --locked --all-targets -- -D warnings
+cargo clippy --workspace --locked --all-targets -- -D warnings
 cargo doc --locked --no-deps --lib --open
 ```
+
+### 依赖审计
+
+GPUI Kit 1.0.0 的默认后端使用 GPUI 0.3.0。[根清单](Cargo.toml) 固定了兼容的上游修订，首次构建需要拉取 Git 依赖。安装 `cargo-deny` 和 `cargo-audit` 后，可以分别检查依赖图和锁文件。
+
+```sh
+cargo deny --locked check advisories
+cargo audit --deny unmaintained
+```
+
+| 原依赖 | 当前实现 |
+| --- | --- |
+| `paste` | [宏适配层](compat/paste/src/lib.rs) 将宏调用转给 `pastey`。 |
+| `ttf-parser` | [字体适配层](compat/ttf-parser/src/lib.rs) 用 Skrifa 查询 SVG 回退字体和彩色字形。给 `cosmic-text` 使用的 [fontdb 修订](https://github.com/RazrFalcon/fontdb/commit/cfdeae0fdb5c82c1b446263522bfdb16352de19b) 与 0.24.0 源码相同，内置了读取字体元数据所需的少量解析代码。 |
+| `zbus_names`、`zvariant`、`zvariant_derive` | [GPUI](https://github.com/zed-industries/gpui/commit/6120633243ce027e4ce908865e8e4dccdea46853)、[桌面设置](compat/ashpd/src/lib.rs) 和 [Nexaccess 的 Unix 适配器](https://github.com/thirawat27/nexaccess/tree/v0.3.2) 共用 zbus 6，保留桌面门户与 AT-SPI 无障碍支持。 |
+
+**在宿主应用中复用**时，将本仓库检出到应用旁边，把 [Cargo.toml](Cargo.toml) 的整个 `[patch.crates-io]` 段合并到应用的工作区根清单，保留各个 `rev`。当 `try-semi/` 和 `semi.gpui/` 位于同一目录下时，将其中三个本地路径调整如下。
+
+```toml
+ashpd = { path = "../semi.gpui/compat/ashpd" }
+paste = { path = "../semi.gpui/compat/paste" }
+ttf-parser = { path = "../semi.gpui/compat/ttf-parser" }
+```
+
+在应用根目录运行 `cargo check` 更新锁文件，再运行上述审计命令。用 `cargo tree --target all` 可看到版本带 `+semi` 的本地适配层。
+
+[Cargo 的根补丁](https://doc.rust-lang.org/cargo/reference/overriding-dependencies.html#the-patch-section) 作用于整个依赖图，单独引用本库或安装打包产物都不会继承它们。字体和桌面设置适配层只覆盖这里用到的接口。启用 `gpui-fast` 或有其他依赖需要完整的 `ttf-parser 0.25`、`ashpd 0.13` 接口时，请勿直接套用这组补丁。
 
 ### 复现界面截图
 
