@@ -805,7 +805,7 @@ ttf-parser = { path = "../semi.gpui/compat/ttf-parser" }
 
 ### 复现界面截图
 
-[截图程序](examples/screenshot.rs) 用 GPUI 离屏窗口绘制真实控件。下面的命令分别截取概览、One Dark 调色板，以及按风格分组后正在编辑艺人名称的表格。
+[截图程序](examples/screenshot.rs) 使用 GPUI 0.3 的 macOS 离屏窗口绘制真实控件。下面的命令分别截取概览、One Dark 调色板，以及按风格分组后正在编辑艺人名称的表格。
 
 ```sh
 cargo run --locked --example screenshot -- target/overview.png \

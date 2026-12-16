@@ -1,4 +1,4 @@
-//! 把展示页离屏渲染成图片，不依赖屏幕录制权限，用来核对外观。
+//! 在 macOS 上把展示页离屏渲染成图片，不依赖屏幕录制权限，用来核对外观。
 //!
 //! 用法：`cargo run --example screenshot -- [输出文件] [选项]`，默认输出到 `target/screenshots/gallery.png`。
 //!
@@ -12,15 +12,23 @@
 //!
 //! 坐标和距离都是窗口内的逻辑像素；截图是 2 倍图时要先除以 2。
 
+#[cfg(any(target_os = "macos", test))]
 #[path = "gallery/view.rs"]
 mod view;
 
-use std::{path::PathBuf, sync::Arc, time::Duration};
+#[cfg(not(target_os = "macos"))]
+fn main() -> Result<(), &'static str> {
+    Err("GPUI 0.3 的离屏截图仅支持 macOS。可用 cargo run --example gallery 打开展示页。")
+}
 
-use gpui_kit::*;
+#[cfg(target_os = "macos")]
+use {
+    gpui_kit::*,
+    std::{path::PathBuf, sync::Arc, time::Duration},
+    view::{Gallery, Page},
+};
 
-use view::{Gallery, Page};
-
+#[cfg(target_os = "macos")]
 struct Options {
     page: Page,
     output: PathBuf,
@@ -32,6 +40,7 @@ struct Options {
     hover: Option<Point<Pixels>>,
 }
 
+#[cfg(target_os = "macos")]
 fn main() -> Result<()> {
     let options = parse_args()?;
     if let Some(dir) = options.output.parent() {
@@ -110,6 +119,7 @@ fn main() -> Result<()> {
 }
 
 /// 连着画几帧，让弹层定位和过渡动画走完。
+#[cfg(target_os = "macos")]
 fn draw(cx: &mut VisualTestAppContext, window: AnyWindowHandle) -> Result<()> {
     for _ in 0..4 {
         cx.run_until_parked();
@@ -127,6 +137,7 @@ fn draw(cx: &mut VisualTestAppContext, window: AnyWindowHandle) -> Result<()> {
     Ok(())
 }
 
+#[cfg(target_os = "macos")]
 fn parse_args() -> Result<Options> {
     let mut options = Options {
         page: Page::Overview,
@@ -167,12 +178,14 @@ fn parse_args() -> Result<Options> {
     Ok(options)
 }
 
+#[cfg(target_os = "macos")]
 fn parse_number(text: &str) -> f32 {
     text.trim()
         .parse()
         .unwrap_or_else(|_| panic!("无法解析数字：{text}"))
 }
 
+#[cfg(target_os = "macos")]
 fn parse_point(text: &str) -> Point<Pixels> {
     let (x, y) = text
         .split_once(',')
