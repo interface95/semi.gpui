@@ -8,7 +8,7 @@ description = "Semi Design 风格的 GPUI Kit 主题、控件和图标库（非�
 repository = "https://github.com/interface95/semi.gpui"
 keywords = ["gpui", "semi", "theme", "ui"]
 categories = ["gui"]
-exclude = ["/skills/", "/scripts/"]
+exclude = ["/skills/", "/scripts/", "/.github/"]
 
 [[example]]
 name = "gallery"
