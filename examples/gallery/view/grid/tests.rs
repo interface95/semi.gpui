@@ -208,6 +208,59 @@ fn grid_allows_column_resizing_and_keeps_labels_bound_to_their_values(cx: &mut T
 }
 
 #[gpui_kit::test]
+fn resizing_reflows_only_the_automatic_grid_column(cx: &mut TestAppContext) {
+    use gpui_kit::{point, size};
+    let handle = open_page(cx, Page::DataGrid, 1280., 820.);
+    let artist = ("col-header", 1usize);
+    let width = cx
+        .update_window(handle.into(), |_, window, cx| {
+            window.render_frame(cx);
+            window.click(("title", 1usize), cx);
+            let before = window.find(artist).bounds();
+            let start = point(before.right() - px(1.), before.center().y);
+            window.drag(start, point(start.x + px(28.), start.y), cx);
+            let width = window.find(artist).bounds().size.width;
+            assert!(width > before.size.width);
+            width
+        })
+        .unwrap();
+    for (viewport, title_width) in [(760., 156.), (1280., 216.)] {
+        cx.simulate_window_resize(handle.into(), size(px(viewport), px(600.)));
+        cx.run_until_parked();
+        cx.update_window(handle.into(), |_, window, cx| {
+            window.render_frame(cx);
+            assert_eq!(
+                window.find(("col-header", 0usize)).bounds().size.width,
+                px(title_width)
+            );
+            assert_eq!(window.find(artist).bounds().size.width, width);
+            assert_eq!(window.find(("row", 1usize)).selected(), Some(true));
+        })
+        .unwrap();
+    }
+
+    let title = ("col-header", 0usize);
+    let manual = cx
+        .update_window(handle.into(), |_, window, cx| {
+            let before = window.find(title).bounds();
+            let start = point(before.right() - px(1.), before.center().y);
+            window.drag(start, point(start.x + px(24.), start.y), cx);
+            let width = window.find(title).bounds().size.width;
+            assert!(width > before.size.width);
+            width
+        })
+        .unwrap();
+    cx.simulate_window_resize(handle.into(), size(px(760.), px(520.)));
+    cx.run_until_parked();
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+        assert_eq!(window.find(title).bounds().size.width, manual);
+        assert_eq!(window.find(artist).bounds().size.width, width);
+    })
+    .unwrap();
+}
+
+#[gpui_kit::test]
 fn horizontal_scrolling_keeps_the_title_visible(cx: &mut TestAppContext) {
     use gpui_kit::{ScrollDelta, point};
     with_page(cx, Page::DataGrid, 760., 520., |window, cx| {

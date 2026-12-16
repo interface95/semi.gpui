@@ -3,7 +3,7 @@
 use super::{Grid, Playlist, Row, Track};
 use gpui_kit::component::{input::InputState, table::TableState};
 use gpui_kit::*;
-use gpui_semi::{GridCellEditor, GridEditEvent};
+use gpui_semi::{GridCellEditor, GridCheckBox, GridEditEvent};
 
 type Table = TableState<Playlist>;
 
@@ -101,12 +101,29 @@ impl Playlist {
         table.focus_handle(cx).focus(window, cx);
     }
 
-    pub(super) fn activate(table: &mut Table, window: &mut Window, cx: &mut Context<Table>) {
-        let Some(row) = table.selected_row() else {
+    pub(super) fn activate(
+        table: &mut Table,
+        mark: bool,
+        window: &mut Window,
+        cx: &mut Context<Table>,
+    ) {
+        if table.delegate().visible.is_empty() || table.delegate().edit.is_some() {
             return;
-        };
+        }
+        let row = table.selected_row().unwrap_or_else(|| {
+            table.set_selected_row(0, cx);
+            table.scroll_to_row(0, cx);
+            0
+        });
         match table.delegate().visible.get(row) {
             Some(Row::Header { key, .. }) => Self::fold(table, key.clone(), window, cx),
+            Some(Row::Item(id)) if mark => {
+                let id = *id;
+                let source = table.delegate_mut();
+                let value = &mut source.tracks[id].marked;
+                *value = GridCheckBox::next_value(*value, source.three_state);
+                cx.notify();
+            }
             Some(Row::Item(id)) => {
                 let key = table.delegate().active_key.clone();
                 Self::begin_edit(table, *id, key, window, cx);

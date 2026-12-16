@@ -69,7 +69,7 @@ struct Playlist {
 }
 
 impl Playlist {
-    fn new() -> Self {
+    fn new(title_width: Pixels) -> Self {
         let column = |key: &'static str, label: &'static str, width, min| {
             Column::new(key, label)
                 .width(px(width))
@@ -79,7 +79,7 @@ impl Playlist {
         let tracks = tracks::tracks();
         Self {
             columns: vec![
-                column("title", "曲名", 216., 136.)
+                column("title", "曲名", f32::from(title_width), 136.)
                     .fixed_left()
                     .max_width(px(288.))
                     .movable(false),
@@ -139,6 +139,7 @@ impl Playlist {
         Self::finish_before_grouping(table, window, cx);
         table.delegate_mut().groups.set_collapsed(key, collapse);
         Self::rebuild(table, cx);
+        table.focus_handle(cx).focus(window, cx);
     }
 
     fn change_group(
@@ -201,10 +202,14 @@ impl Playlist {
         GridCheckBox::new(("grid-mark", id), track.marked)
             .accessibility_label(format!("勾选《{}》", track.title))
             .three_state(self.three_state)
-            .on_change(cx.listener(move |table, checked: &Option<bool>, _, cx| {
-                table.delegate_mut().tracks[id].marked = *checked;
-                cx.notify();
-            }))
+            .tab_stop(false)
+            .on_change(
+                cx.listener(move |table, checked: &Option<bool>, window, cx| {
+                    table.delegate_mut().tracks[id].marked = *checked;
+                    table.focus_handle(cx).focus(window, cx);
+                    cx.notify();
+                }),
+            )
     }
 
     fn rebuild(table: &mut TableState<Self>, cx: &mut Context<TableState<Self>>) {
@@ -316,7 +321,7 @@ impl TableDelegate for Playlist {
     ) -> Stateful<Div> {
         div().id(("row", row)).when(
             matches!(self.visible.get(row), Some(Row::Header { .. })),
-            |line| line.bg(cx.theme().table_head),
+            |line| line.bg(cx.theme().secondary),
         )
     }
 
@@ -341,6 +346,7 @@ impl TableDelegate for Playlist {
                         cell.child(
                             GridGroupHeader::new(format!("group-{group}"), group.clone(), *count)
                                 .collapsed(*collapsed)
+                                .tab_stop(false)
                                 .on_click(cx.listener(move |table, _, window, cx| {
                                     Self::fold(table, group.clone(), window, cx)
                                 })),
@@ -467,10 +473,18 @@ pub(super) struct Grid {
     filter: Entity<InputState>,
     stripes: bool,
     compact: bool,
-    _subscriptions: [Subscription; 3],
+    _subscriptions: [Subscription; 4],
 }
 
 impl Grid {
+    fn title_width(window: &Window) -> Pixels {
+        if window.viewport_size().width < px(860.) {
+            px(156.)
+        } else {
+            px(216.)
+        }
+    }
+
     pub(super) fn new(window: &mut Window, cx: &mut Context<Gallery>) -> Self {
         let filter = cx.new(|cx| {
             InputState::new(window, cx)
@@ -478,7 +492,7 @@ impl Grid {
                 .clean_on_escape()
         });
         let table = cx.new(|cx| {
-            TableState::new(Playlist::new(), window, cx)
+            TableState::new(Playlist::new(Self::title_width(window)), window, cx)
                 .col_selectable(false)
                 .multi_sort(true)
                 .loop_selection(false)
@@ -514,12 +528,32 @@ impl Grid {
             _ => {}
         });
         let status = cx.observe(&table, |_, _, cx| cx.notify());
+        let resize = cx.observe_window_bounds(window, |this, window, cx| {
+            let width = Self::title_width(window);
+            let table = &this.grid.table;
+            let current = table.read(cx);
+            let initial = current.delegate().columns[0].width;
+            if width == initial || current.col_width(0) != Some(initial) {
+                return;
+            }
+            table.update(cx, |table, cx| {
+                // Kit 刷新列布局时会重建所有宽度，保留其余列的手动调整。
+                for i in 1..table.delegate().columns.len() {
+                    if let Some(width) = table.col_width(i) {
+                        table.delegate_mut().columns[i].width = width;
+                    }
+                }
+                table.delegate_mut().columns[0].width = width;
+                table.refresh(cx);
+                cx.notify();
+            });
+        });
         Self {
             table,
             filter,
             stripes: false,
             compact: false,
-            _subscriptions: [search, selection, status],
+            _subscriptions: [search, selection, status, resize],
         }
     }
 }
@@ -609,7 +643,7 @@ impl Grid {
             "Enter 保存 · Esc 取消 · Tab 切换单元格".into()
         } else if let Some(id) = selected {
             let track = &source.tracks[id];
-            format!("已选中《{}》 · {}", track.title, track.artist).into()
+            format!("已选中《{}》 · {} · 空格勾选", track.title, track.artist).into()
         } else {
             "双击单元格编辑 · Shift + 点击表头箭头组合排序".into()
         };
@@ -654,7 +688,9 @@ impl Grid {
                         .icon(gpui_kit::assets::IconName::Pencil)
                         .label("编辑 · F2")
                         .on_click(move |_, window, cx| {
-                            table.update(cx, |table, cx| Playlist::activate(table, window, cx))
+                            table.update(cx, |table, cx| {
+                                Playlist::activate(table, false, window, cx)
+                            })
                         }),
                 )
             })
@@ -662,7 +698,7 @@ impl Grid {
 }
 
 impl Gallery {
-    pub(super) fn render_grid(&self, cx: &Context<Self>) -> Div {
+    pub(super) fn render_grid(&self, window: &Window, cx: &Context<Self>) -> Div {
         let grid = &self.grid;
         let tools = h_flex()
             .w_full()
@@ -739,10 +775,12 @@ impl Gallery {
             .on_key_down(move |event: &KeyDownEvent, window, cx| {
                 let key = &event.keystroke;
                 if !key.modifiers.modified()
-                    && matches!(key.key.as_str(), "f2" | "enter")
+                    && matches!(key.key.as_str(), "f2" | "enter" | "space")
                     && table.read(cx).focus_handle(cx).is_focused(window)
                 {
-                    table.update(cx, |table, cx| Playlist::activate(table, window, cx));
+                    table.update(cx, |table, cx| {
+                        Playlist::activate(table, key.key == "space", window, cx)
+                    });
                     cx.stop_propagation();
                 }
             })
@@ -757,6 +795,9 @@ impl Gallery {
             .min_h_0()
             .p_3()
             .gap_3()
+            .when(window.viewport_size().height < px(560.), |body| {
+                body.gap_2().pb_1()
+            })
             .child(tools)
             .child(body)
             .child(grid.status(cx))

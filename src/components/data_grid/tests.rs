@@ -74,8 +74,10 @@ struct Marks([Option<bool>; 2]);
 
 impl Render for Marks {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        use super::GridCheckBox;
-        use gpui_kit::{InteractiveElement as _, ParentElement as _, component::v_flex};
+        use super::{GridCheckBox, GridGroupHeader};
+        use gpui_kit::{
+            InteractiveElement as _, ParentElement as _, Styled as _, component::v_flex, div,
+        };
         v_flex()
             .id("marks")
             .tab_group()
@@ -84,6 +86,21 @@ impl Render for Marks {
                     .accessibility_label("全选")
                     .on_change(cx.listener(|this, mark: &Option<bool>, _, cx| {
                         this.0.fill(*mark);
+                        cx.notify();
+                    })),
+            )
+            .child(
+                div().h_8().child(
+                    GridGroupHeader::new("inline-group", "城市", 2)
+                        .tab_stop(false)
+                        .on_click(|_, _, _| {}),
+                ),
+            )
+            .child(
+                GridCheckBox::new("inline-mark", self.0[1])
+                    .tab_stop(false)
+                    .on_change(cx.listener(|this, mark: &Option<bool>, _, cx| {
+                        this.0[1] = *mark;
                         cx.notify();
                     })),
             )
@@ -99,6 +116,25 @@ impl Render for Marks {
             .child(GridCheckBox::select_all("marks-empty", []).on_change(|_, _, _| unreachable!()))
             .child(GridCheckBox::new("mark-readonly", Some(true)))
     }
+}
+
+#[gpui_kit::test]
+fn grid_inline_controls_skip_tab_but_keep_pointer_interaction(cx: &mut TestAppContext) {
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        crate::init(cx);
+    });
+    let (host, screen) = cx.add_window_view(|_, _| Marks([Some(false); 2]));
+    screen.update(|window, cx| {
+        window.render_frame(cx);
+        for id in ["marks-all", "mark"] {
+            window.focus_next(cx);
+            window.render_frame(cx);
+            assert_eq!(window.find(id).focused(), Some(true), "{id}");
+        }
+        window.click("inline-mark", cx);
+        assert_eq!(host.read(cx).0, [Some(false), Some(true)]);
+    });
 }
 
 #[gpui_kit::test]

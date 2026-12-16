@@ -57,6 +57,21 @@ impl GridCheckBox {
         self
     }
 
+    /// 表格自身处理空格键时，可让 Tab 直接离开整组行内勾选框。
+    pub fn tab_stop(mut self, enabled: bool) -> Self {
+        self.checkbox = self.checkbox.tab_stop(enabled);
+        self
+    }
+
+    /// 鼠标点击和表格的键盘操作共用同一套二态或三态切换规则。
+    pub fn next_value(current: Option<bool>, three_state: bool) -> Option<bool> {
+        match (current, three_state) {
+            (Some(true), true) => None,
+            (None, true) | (Some(true), false) => Some(false),
+            _ => Some(true),
+        }
+    }
+
     pub fn on_change(
         mut self,
         handler: impl Fn(&Option<bool>, &mut Window, &mut App) + 'static,
@@ -71,13 +86,9 @@ impl RenderOnce for GridCheckBox {
         let Some(handler) = self.on_change else {
             return self.checkbox.disabled(true);
         };
-        self.checkbox.on_change(move |checked, window, cx| {
+        self.checkbox.on_change(move |_, window, cx| {
             cx.stop_propagation();
-            let next = match (self.value, self.three_state) {
-                (Some(true), true) => None,
-                (None, true) => Some(false),
-                _ => Some(*checked),
-            };
+            let next = Self::next_value(self.value, self.three_state);
             handler(&next, window, cx);
         })
     }

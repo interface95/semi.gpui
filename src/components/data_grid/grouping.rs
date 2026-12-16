@@ -152,6 +152,12 @@ impl GridGroupHeader {
         self
     }
 
+    /// 由表格代理处理方向键与折叠操作时，可跳过行内的 Tab 焦点。
+    pub fn tab_stop(mut self, enabled: bool) -> Self {
+        self.button = self.button.tab_stop(enabled);
+        self
+    }
+
     /// 激活分组时拦截点击，避免父级表格同时选中标题行或开启编辑。
     pub fn on_click(
         mut self,
@@ -184,7 +190,7 @@ impl RenderOnce for GridGroupHeader {
             .rounded(theme.radius)
             .cursor_pointer()
             .text_sm()
-            .text_color(theme.table_head_foreground)
+            .text_color(theme.foreground)
             .hover(|style| style.text_color(theme.primary_hover))
             .active(|style| style.text_color(theme.primary_active))
             .focus_visible(|style| style.text_color(theme.primary).underline())

@@ -163,6 +163,8 @@ fn enter_twice_on_a_header_collapses_and_reopens_the_same_group(cx: &mut TestApp
     for (key, expanded) in [
         ("enter", false),
         ("enter", true),
+        ("space", false),
+        ("space", true),
         ("left", false),
         ("right", true),
     ] {
@@ -389,6 +391,111 @@ fn grid_steps_year_by_keyboard_and_pointer_without_ending_the_session(cx: &mut T
     frame(&mut screen, |window, _| {
         assert_eq!(window.find(("year", 0usize)).value(), Some("2024"));
         assert_eq!(window.find(("row", 0usize)).selected(), Some(true));
+    });
+}
+
+#[gpui_kit::test]
+fn row_checkbox_click_keeps_the_grid_keyboard_target(cx: &mut TestAppContext) {
+    let mut screen = grid(cx);
+    frame(&mut screen, |w, cx| w.click(("grid-mark", 3usize), cx));
+    frame(&mut screen, |w, _| {
+        assert_eq!(w.find("table").focused(), Some(true));
+        assert_eq!(w.find(("grid-mark", 3usize)).checked(), Some(true));
+    });
+    frame(&mut screen, |w, cx| w.click(("title", 0usize), cx));
+    frame(&mut screen, |w, cx| w.click(("grid-mark", 2usize), cx));
+    frame(&mut screen, |w, cx| {
+        assert_eq!(w.find("table").focused(), Some(true));
+        assert_eq!(w.find(("row", 0usize)).selected(), Some(true));
+        w.press("down", cx);
+    });
+    frame(&mut screen, |w, cx| {
+        assert_eq!(w.find(("row", 1usize)).selected(), Some(true));
+        w.press("space", cx);
+    });
+    frame(&mut screen, |w, cx| {
+        assert_eq!(w.find(("grid-mark", 1usize)).checked(), Some(true));
+        assert_eq!(w.find(("grid-mark", 2usize)).checked(), Some(true));
+        w.press("right", cx);
+        w.press("f2", cx);
+    });
+    frame(&mut screen, |w, _| {
+        assert_eq!(w.find("grid-editor").label(), Some("编辑艺人"));
+    });
+}
+
+#[gpui_kit::test]
+fn group_header_click_returns_navigation_to_the_grid(cx: &mut TestAppContext) {
+    let mut screen = grid(cx);
+    group_by(&mut screen, "按风格");
+    frame(&mut screen, |w, cx| w.click(("title", 0usize), cx));
+    frame(&mut screen, |w, cx| w.press("up", cx));
+    frame(&mut screen, |w, cx| w.click("group-流行", cx));
+    frame(&mut screen, |w, cx| {
+        assert_eq!(w.find("group-流行").expanded(), Some(false));
+        assert_eq!(w.find("table").focused(), Some(true));
+        w.press("right", cx);
+    });
+    frame(&mut screen, |w, _| {
+        assert_eq!(w.find("group-流行").expanded(), Some(true))
+    });
+}
+
+#[gpui_kit::test]
+fn first_keyboard_mark_reveals_the_track_after_scrolling(cx: &mut TestAppContext) {
+    use gpui_kit::ScrollDelta;
+    let mut screen = grid(cx);
+    frame(&mut screen, |w, cx| {
+        w.scroll(
+            ("row", 2usize),
+            ScrollDelta::Pixels(point(px(0.), px(-480.))),
+            cx,
+        );
+        for _ in 0..48 {
+            if w.find("table").focused() == Some(true) {
+                break;
+            }
+            w.focus_next(cx);
+            w.render_frame(cx);
+        }
+        assert_eq!(w.find("table").focused(), Some(true));
+        assert!(!w.try_find(("row", 0usize)).is_some_and(|r| r.visible()));
+        w.press("space", cx);
+    });
+    frame(&mut screen, |w, _| {
+        assert!(w.find(("row", 0usize)).visible());
+        assert_eq!(w.find(("grid-mark", 0usize)).checked(), Some(true));
+    });
+}
+
+#[gpui_kit::test]
+fn grid_space_cycles_the_selected_track_without_opening_an_editor(cx: &mut TestAppContext) {
+    let mut screen = grid(cx);
+    frame(&mut screen, |w, cx| {
+        w.click("grid-tristate", cx);
+        w.click(("title", 1usize), cx);
+    });
+    for (checked, mixed) in [(true, false), (false, true), (false, false)] {
+        frame(&mut screen, |w, cx| w.press("space", cx));
+        frame(&mut screen, |w, _| {
+            let mark = w.find(("grid-mark", 1usize));
+            assert_eq!(mark.checked(), Some(checked));
+            assert_eq!(mark.indeterminate(), Some(mixed));
+            assert_eq!(w.find(("row", 1usize)).selected(), Some(true));
+            assert_eq!(w.find(("grid-mark", 0usize)).checked(), Some(false));
+        });
+    }
+}
+
+#[gpui_kit::test]
+fn grid_fixed_columns_leave_room_for_the_album_at_minimum_width(cx: &mut TestAppContext) {
+    let handle = open_page(cx, Page::DataGrid, 760., 520.);
+    let mut screen = VisualTestContext::from_window(handle.into(), cx);
+    frame(&mut screen, |w, _| {
+        let album = w.find(("album", 0usize)).bounds();
+        let mark = w.find(("grid-mark", 0usize)).bounds();
+        assert!(mark.left() - album.left() >= px(128.));
+        assert!(w.find(("row", 5usize)).bounds().bottom() <= w.find("table").bounds().bottom());
     });
 }
 

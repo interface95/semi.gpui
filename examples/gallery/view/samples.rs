@@ -28,7 +28,7 @@ impl Gallery {
             Page::DropdownMenu => self.render_dropdowns(cx),
             Page::DatePicker => self.render_date_picker(cx),
             Page::TimePicker => self.render_time_picker(cx),
-            Page::DataGrid => return self.render_grid(cx),
+            Page::DataGrid => return self.render_grid(window, cx),
             Page::NumericUpDown
             | Page::AutoCompleteBox
             | Page::ButtonSpinner
